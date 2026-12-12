@@ -1,9 +1,12 @@
 # Slice 09 Tickets — Faster entry and a menu
 
 - **Gate:** Ticket Breakdown (workflow step 6).
-- **Status:** built 2026-12-12; review pending. All five tickets implemented;
-  the build/review handoff records the manual pass and one test-infrastructure
-  change.
+- **Status:** built and reviewed 2026-12-12; closed out 2026-12-12. All five
+  tickets implemented; the build/review handoff records the manual pass and one
+  test-infrastructure change. Manual evidence and its limits are in
+  `docs/agents/slice-09-build-review-handoff.md`: the accessibility tree and
+  CSS rule were checked, not a real screen reader or runtime reduced-motion
+  emulation.
 - **Spec:** `docs/program-design/slices/slice-09-spec.md`.
 - **Scope:** `docs/product/slices/slice-09-scope.md`.
 - **Architecture:** `docs/architecture/slices/slice-09-architecture.md`.
@@ -62,13 +65,13 @@ device state and stay out of the backup.
 
 **Acceptance**
 
-- [ ] `addExpense` writes `lastExpenseCategoryId`; `addIncome` writes
+- [x] `addExpense` writes `lastExpenseCategoryId`; `addIncome` writes
       `lastIncomeCategoryId`; neither writes the other.
-- [ ] `addIncome` does not write `lastAccountId`.
-- [ ] Updates write neither field.
-- [ ] A failed add rolls back both the entry and the settings write.
-- [ ] Backup/restore ignores both fields; versions remain `1`.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] `addIncome` does not write `lastAccountId`.
+- [x] Updates write neither field.
+- [x] A failed add rolls back both the entry and the settings write.
+- [x] Backup/restore ignores both fields; versions remain `1`.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -130,14 +133,14 @@ unchanged.
 
 **Acceptance**
 
-- [ ] Add expense preselects the last active expense category; add income
+- [x] Add expense preselects the last active expense category; add income
       preselects the last active income category; the two never cross.
-- [ ] Archived, deleted, or absent remembered ids leave no category selected.
-- [ ] Add forms focus the amount; edit forms do not.
-- [ ] The summary line is present in add mode only and updates with the form.
-- [ ] Saving an add writes the matching remembered field; edits do not.
-- [ ] No picker reordering, no new category behavior, no validation change.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] Archived, deleted, or absent remembered ids leave no category selected.
+- [x] Add forms focus the amount; edit forms do not.
+- [x] The summary line is present in add mode only and updates with the form.
+- [x] Saving an add writes the matching remembered field; edits do not.
+- [x] No picker reordering, no new category behavior, no validation change.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -197,15 +200,15 @@ menu button is present but not yet wired to a menu.
 
 **Acceptance**
 
-- [ ] The bar renders on every non-form route and only those.
-- [ ] Add expense navigates to `#/add`.
-- [ ] The bar is fixed at the bottom on phone and a static top header at
+- [x] The bar renders on every non-form route and only those.
+- [x] Add expense navigates to `#/add`.
+- [x] The bar is fixed at the bottom on phone and a static top header at
       `≥48rem`; the content column stays `32rem`.
-- [ ] Content is not hidden behind the bar at rest; forms are not covered.
-- [ ] Home's five navigation buttons and inline Add expense buttons are gone.
-- [ ] The empty-state invitation and storage warning remain.
-- [ ] No menu behavior yet; the Menu button is a stable, labeled trigger.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] Content is not hidden behind the bar at rest; forms are not covered.
+- [x] Home's five navigation buttons and inline Add expense buttons are gone.
+- [x] The empty-state invitation and storage warning remain.
+- [x] No menu behavior yet; the Menu button is a stable, labeled trigger.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -277,16 +280,16 @@ alongside the hash reset, so a menu state from a previous test cannot leak.
 
 **Acceptance**
 
-- [ ] The menu opens from the bar with the correct dialog semantics and focus.
-- [ ] All nine items navigate to existing routes and close the menu.
-- [ ] Backdrop, Escape, Close, phone back, and route change all close it.
-- [ ] Back closes the menu and does not leave the app.
-- [ ] Normal close removes the menu history entry; back consumes it.
-- [ ] Focus returns to Menu on every close path.
-- [ ] Tab and Shift+Tab stay inside the open dialog.
-- [ ] Phone sheet and wide popover layouts work; no laptop layout.
-- [ ] Reduced motion removes any transition.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] The menu opens from the bar with the correct dialog semantics and focus.
+- [x] All nine items navigate to existing routes and close the menu.
+- [x] Backdrop, Escape, Close, phone back, and route change all close it.
+- [x] Back closes the menu and does not leave the app.
+- [x] Normal close removes the menu history entry; back consumes it.
+- [x] Focus returns to Menu on every close path.
+- [x] Tab and Shift+Tab stay inside the open dialog.
+- [x] Phone sheet and wide popover layouts work; no laptop layout.
+- [x] Reduced motion removes any transition.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -333,18 +336,24 @@ defect.
 
 **Acceptance**
 
-- [ ] Both tracks work together on the report, the lists, and the management
+- [x] Both tracks work together on the report, the lists, and the management
       screens.
-- [ ] The menu reaches every screen; the bar is absent only on forms.
-- [ ] Quick add remembers expense and income categories separately; archived
+- [x] The menu reaches every screen; the bar is absent only on forms.
+- [x] Quick add remembers expense and income categories separately; archived
       ids are ignored.
-- [ ] No entry, total, balance, category, or backup file changes.
-- [ ] Backup/restore round-trips entries and drops the device-only memory.
-- [ ] 320px, phone, wide, keyboard, screen reader, reduced motion, and offline
+- [x] No entry, total, balance, category, or backup file changes.
+- [x] Backup/restore round-trips entries and drops the device-only memory.
+- [x] 320px, phone, wide, keyboard, screen reader, reduced motion, and offline
       checks pass.
-- [ ] `npm test`, `npm run typecheck`, and `npm run build` pass.
-- [ ] The architecture/spec notes are reconciled with what was built; the
+- [x] `npm test`, `npm run typecheck`, and `npm run build` pass.
+- [x] The architecture/spec notes are reconciled with what was built; the
       handoff records any divergence.
+
+Manual evidence and its limits are in
+`docs/agents/slice-09-build-review-handoff.md`: the accessibility tree and the
+CSS rule were checked; no real screen reader or runtime reduced-motion
+emulation was available. Boundary decision 7 (no `inert` on the background)
+remains open.
 
 ---
 
@@ -398,11 +407,11 @@ assertion is re-pinned to incidental behavior.
 
 ## Slice close-out checklist
 
-- [ ] All five tickets pass their tests.
-- [ ] `npm test`, `npm run typecheck`, and `npm run build` are green.
-- [ ] Architecture, spec, and tickets reflect what was built.
-- [ ] `SCHEMA_VERSION` and `BACKUP_SCHEMA_VERSION` remain `1`.
-- [ ] `docs/product/backlog.md` marks slice 9 done and names the next slice.
-- [ ] `docs/agents/slice-09-build-handoff.md` records the build, manual
+- [x] All five tickets pass their tests.
+- [x] `npm test`, `npm run typecheck`, and `npm run build` are green.
+- [x] Architecture, spec, and tickets reflect what was built.
+- [x] `SCHEMA_VERSION` and `BACKUP_SCHEMA_VERSION` remain `1`.
+- [x] `docs/product/backlog.md` marks slice 9 done and names the next slice.
+- [x] `docs/agents/slice-09-build-handoff.md` records the build, manual
       verification, and any divergence.
-- [ ] No deploy until ticket 5 passes.
+- [x] No deploy until ticket 5 passes.

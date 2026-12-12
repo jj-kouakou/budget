@@ -135,6 +135,10 @@ changing the first-run redirect, which no ticket authorizes. Close-out should
 either correct the architecture/spec wording or authorize that behavior
 change.
 
+**Resolved at close-out:** `docs/agents/slice-09-closeout-handoff.md` corrected
+the architecture and spec wording to match the built first-run behavior. No
+code change; the first-run gate stays outside `AppShell`.
+
 ## Not verified
 
 - A real screen reader (VoiceOver/TalkBack/NVDA); only the accessibility tree.
