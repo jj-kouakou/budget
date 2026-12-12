@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -24,6 +24,7 @@ let ledger: Ledger;
 beforeEach(async () => {
   db = new BudgetDatabase(`budget-test-${crypto.randomUUID()}`);
   window.location.hash = '';
+  window.history.replaceState(null, '');
   ledger = createLedger(db);
   await ledger.initialize();
 });
@@ -585,6 +586,192 @@ describe('App shell action bar', () => {
 
     expect(
       await screen.findByRole('button', { name: 'Add your first expense' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('App menu', () => {
+  async function openMenu() {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    await ledger.addAccount({ name: 'Visa', type: 'credit' });
+    window.location.hash = '#/';
+    render(<App ledger={ledger} />);
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    const dialog = await screen.findByRole('dialog');
+    return { user, dialog };
+  }
+
+  it('opens a modal dialog and focuses Close', async () => {
+    await openMenu();
+
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+
+  it('renders the groups and nine items in order', async () => {
+    const { dialog } = await openMenu();
+
+    expect(
+      within(dialog)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual(['Menu', 'Record', 'Browse', 'Manage']);
+    expect(
+      within(dialog)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([
+      'Close',
+      'Add expense',
+      'Add income',
+      'Add transfer',
+      'Home',
+      'Income',
+      'Transfers',
+      'Accounts',
+      'Categories',
+      'Backup',
+    ]);
+  });
+
+  it.each([
+    ['Add expense', '#/add'],
+    ['Add income', '#/add/income'],
+    ['Add transfer', '#/add/transfer'],
+    ['Home', `#/?m=${monthOf(todayLocalDate())}`],
+    ['Income', '#/income'],
+    ['Transfers', '#/transfers'],
+    ['Accounts', '#/accounts'],
+    ['Categories', '#/categories'],
+    ['Backup', '#/backup'],
+  ])('navigates to %s and closes the menu', async (item, hash) => {
+    const { user, dialog } = await openMenu();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: item }),
+    );
+
+    await waitFor(() => expect(window.location.hash).toBe(hash));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('closes on a backdrop click and returns focus to Menu', async () => {
+    const { user } = await openMenu();
+
+    const backdrop = document.querySelector('.app-menu-backdrop');
+    expect(backdrop).not.toBeNull();
+    await user.click(backdrop as Element);
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus();
+  });
+
+  it('closes on Escape and returns focus to Menu', async () => {
+    const { user } = await openMenu();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus();
+  });
+
+  it('closes on Close and returns focus to Menu', async () => {
+    const { user } = await openMenu();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus();
+  });
+
+  it('closes on back and keeps the current hash', async () => {
+    const { dialog } = await openMenu();
+    expect(dialog).toBeInTheDocument();
+    const hash = window.location.hash;
+
+    await act(async () => {
+      window.history.back();
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(window.location.hash).toBe(hash);
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus();
+  });
+
+  it('pushes one history entry on open and replaces it on close', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('button', { name: 'Menu' });
+    const before = window.history.length;
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    await screen.findByRole('dialog');
+
+    expect(window.history.length).toBe(before + 1);
+    expect(window.history.state).toEqual({ appMenu: true });
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(window.history.state).toBe(null);
+    expect(window.history.length).toBe(before + 1);
+  });
+
+  it('does not push a second entry when the trigger closes the menu', async () => {
+    const { user } = await openMenu();
+    const openedLength = window.history.length;
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(window.history.length).toBe(openedLength);
+    expect(window.history.state).toBe(null);
+  });
+
+  it('wraps Tab and Shift+Tab inside the dialog', async () => {
+    const { user, dialog } = await openMenu();
+
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(
+      within(dialog).getByRole('button', { name: 'Backup' }),
+    ).toHaveFocus();
+
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+
+  it('closes when the route changes externally', async () => {
+    await openMenu();
+
+    window.location.hash = '#/income';
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(window.location.hash).toBe('#/income');
+    expect(
+      await screen.findByRole('heading', { name: 'Income' }),
     ).toBeInTheDocument();
   });
 });
