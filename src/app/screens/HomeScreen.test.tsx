@@ -105,8 +105,8 @@ describe('HomeScreen', () => {
       ).not.toBeInTheDocument(),
     );
     expect(
-      screen.getByRole('button', { name: 'Add expense' }),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'Add expense' }),
+    ).not.toBeInTheDocument();
   });
 
   it('moves to the adjacent month and updates the heading', async () => {
@@ -161,37 +161,6 @@ describe('HomeScreen', () => {
     expect(screen.getByText('Spent').closest('.spent')).toHaveTextContent(
       '25.00',
     );
-  });
-
-  it('navigates to the add form', async () => {
-    const user = userEvent.setup();
-    await addExpense(100, 'cat_groceries');
-    render(<HomeScreen ledger={ledger} month="2026-11" />);
-    await screen.findByRole('button', { name: 'Add expense' });
-
-    await user.click(screen.getByRole('button', { name: 'Add expense' }));
-
-    expect(window.location.hash).toBe('#/add');
-  });
-
-  it('navigates to accounts', async () => {
-    const user = userEvent.setup();
-    render(<HomeScreen ledger={ledger} month="2026-11" />);
-    await screen.findByRole('button', { name: 'Accounts' });
-
-    await user.click(screen.getByRole('button', { name: 'Accounts' }));
-
-    expect(window.location.hash).toBe('#/accounts');
-  });
-
-  it('navigates to the categories screen', async () => {
-    const user = userEvent.setup();
-    render(<HomeScreen ledger={ledger} month="2026-11" />);
-    await screen.findByRole('button', { name: 'Categories' });
-
-    await user.click(screen.getByRole('button', { name: 'Categories' }));
-
-    expect(window.location.hash).toBe('#/categories');
   });
 
   it('updates the total after a live write', async () => {
@@ -294,7 +263,7 @@ describe('HomeScreen', () => {
       );
     });
 
-    it('renders an empty current month with the previous column and Add expense', async () => {
+    it('renders an empty current month with the previous column', async () => {
       await addExpense(2000, 'cat_groceries', '2026-10-05');
       await addExpense(500, 'cat_health', '2026-10-06');
 
@@ -316,8 +285,8 @@ describe('HomeScreen', () => {
       expect(health).toHaveTextContent(money(500));
 
       expect(
-        screen.getByRole('button', { name: 'Add expense' }),
-      ).toBeInTheDocument();
+        screen.queryByRole('button', { name: 'Add expense' }),
+      ).not.toBeInTheDocument();
       expect(
         screen.queryByText('No spending yet this month.'),
       ).not.toBeInTheDocument();
@@ -515,18 +484,6 @@ describe('HomeScreen', () => {
   });
 });
 
-describe('HomeScreen backup action', () => {
-  it('navigates to the backup screen', async () => {
-    const user = userEvent.setup();
-    render(<HomeScreen ledger={ledger} month="2026-11" />);
-    await screen.findByRole('button', { name: 'Backup' });
-
-    await user.click(screen.getByRole('button', { name: 'Backup' }));
-
-    expect(window.location.hash).toBe('#/backup');
-  });
-});
-
 describe('HomeScreen storage warning', () => {
   const originalStorage = Object.getOwnPropertyDescriptor(
     navigator,
@@ -645,17 +602,7 @@ describe('HomeScreen storage warning', () => {
     expect(screen.queryByText(/Visa/)).not.toBeInTheDocument();
   });
 
-  it('shows a Transfers action in the empty state and navigates to the list', async () => {
-    const user = userEvent.setup();
-    render(<HomeScreen ledger={ledger} month="2026-11" />);
-    await screen.findByText('No spending yet this month.');
-
-    await user.click(screen.getByRole('button', { name: 'Transfers' }));
-
-    expect(window.location.hash).toBe('#/transfers');
-  });
-
-  it('keeps the summary, month controls, and actions', async () => {
+  it('keeps the summary and month controls', async () => {
     setStorage({
       persist: vi.fn().mockResolvedValue(false),
       persisted: vi.fn().mockResolvedValue(false),
@@ -667,10 +614,25 @@ describe('HomeScreen storage warning', () => {
     expect(
       screen.getByRole('button', { name: 'Previous month' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Accounts' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Backup' })).toBeInTheDocument();
+  });
+
+  it('no longer renders the bottom navigation or inline Add expense buttons', async () => {
+    await addExpense(100, 'cat_groceries');
+    render(<HomeScreen ledger={ledger} month="2026-11" />);
+    await screen.findByText('Groceries');
+
+    for (const name of [
+      'Income',
+      'Transfers',
+      'Accounts',
+      'Categories',
+      'Backup',
+      'Add expense',
+    ]) {
+      expect(
+        screen.queryByRole('button', { name }),
+      ).not.toBeInTheDocument();
+    }
   });
 
   it('keeps income out of the total, breakdown, and comparison', async () => {
@@ -708,17 +670,4 @@ describe('HomeScreen storage warning', () => {
     expect(screen.queryByText(money(50000))).not.toBeInTheDocument();
   });
 
-  it('shows an Income action first and navigates to the income list', async () => {
-    const user = userEvent.setup();
-    render(<HomeScreen ledger={ledger} month="2026-11" />);
-    await screen.findByText('No spending yet this month.');
-
-    const actions = screen.getByRole('button', { name: 'Income' })
-      .parentElement!;
-    expect(actions.firstElementChild).toHaveTextContent('Income');
-
-    await user.click(screen.getByRole('button', { name: 'Income' }));
-
-    expect(window.location.hash).toBe('#/income');
-  });
 });

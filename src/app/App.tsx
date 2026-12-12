@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Ledger } from '../data/ledger';
 import { navigate, useHashRoute } from './router';
+import { AppShell } from './AppShell';
 import { AccountsScreen } from './screens/AccountsScreen';
 import { AddExpenseScreen } from './screens/AddExpenseScreen';
 import { AddIncomeScreen } from './screens/AddIncomeScreen';
@@ -50,15 +51,19 @@ export function App({ ledger }: { ledger: Ledger }) {
     return <p>Loading…</p>;
   }
 
+  let screen: ReactNode = null;
   switch (route.name) {
     case 'home':
-      return <HomeScreen ledger={ledger} month={route.month} />;
+      screen = <HomeScreen ledger={ledger} month={route.month} />;
+      break;
     case 'add':
-      return <AddExpenseScreen ledger={ledger} />;
+      screen = <AddExpenseScreen ledger={ledger} />;
+      break;
     case 'accounts':
-      return <AccountsScreen ledger={ledger} />;
+      screen = <AccountsScreen ledger={ledger} />;
+      break;
     case 'backup':
-      return (
+      screen = (
         <BackupScreen
           ledger={ledger}
           onRestored={(accountCount) => {
@@ -68,25 +73,35 @@ export function App({ ledger }: { ledger: Ledger }) {
           }}
         />
       );
+      break;
     case 'categories':
-      return <CategoriesScreen ledger={ledger} />;
+      screen = <CategoriesScreen ledger={ledger} />;
+      break;
     case 'category':
-      return (
+      screen = (
         <CategoryEntriesScreen
           ledger={ledger}
           month={route.month}
           categoryId={route.categoryId}
         />
       );
+      break;
     case 'entry':
-      return <EntryEditorScreen ledger={ledger} entryId={route.entryId} />;
+      screen = <EntryEditorScreen ledger={ledger} entryId={route.entryId} />;
+      break;
     case 'transfers':
-      return <TransfersScreen ledger={ledger} />;
+      screen = <TransfersScreen ledger={ledger} />;
+      break;
     case 'add-transfer':
-      return <AddTransferScreen ledger={ledger} />;
+      screen = <AddTransferScreen ledger={ledger} />;
+      break;
     case 'income':
-      return <IncomeScreen ledger={ledger} />;
+      screen = <IncomeScreen ledger={ledger} />;
+      break;
     case 'add-income':
-      return <AddIncomeScreen ledger={ledger} />;
+      screen = <AddIncomeScreen ledger={ledger} />;
+      break;
   }
+
+  return <AppShell route={route}>{screen}</AppShell>;
 }

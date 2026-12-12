@@ -458,18 +458,133 @@ describe('App backup and restore', () => {
     expect(await screen.findByText('No income yet.')).toBeInTheDocument();
   });
 
-  it('navigates home to the income list from the Income button', async () => {
+});
+
+describe('App shell action bar', () => {
+  it('shows Add expense and Menu on home', async () => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/';
+
+    render(<App ledger={ledger} />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Menu' }),
+    ).toBeInTheDocument();
+  });
+
+  it('navigates to the add form from the bar', async () => {
     const user = userEvent.setup();
     await ledger.addAccount({ name: 'Checking', type: 'checking' });
     window.location.hash = '#/';
 
     render(<App ledger={ledger} />);
-    await screen.findByRole('heading', { name: formatMonth(monthOf(todayLocalDate())) });
-    await user.click(screen.getByRole('button', { name: 'Income' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Add expense' }),
+    );
+
+    expect(window.location.hash).toBe('#/add');
+    expect(
+      await screen.findByRole('heading', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+  });
+
+  it('hides the bar on the four form routes', async () => {
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addAccount({ name: 'Visa', type: 'credit' });
+    const entry = await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+
+    for (const hash of [
+      '#/add',
+      '#/add/income',
+      '#/add/transfer',
+      `#/entry/${entry.id}`,
+    ]) {
+      window.location.hash = hash;
+      const view = render(<App ledger={ledger} />);
+      await screen.findByRole('main');
+
+      expect(
+        screen.queryByRole('button', { name: 'Add expense' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Menu' }),
+      ).not.toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it.each([
+    '#/category?m=2026-11&c=cat_groceries',
+    '#/income',
+    '#/transfers',
+    '#/accounts',
+    '#/categories',
+    '#/backup',
+  ])('shows the bar on %s', async (hash) => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = hash;
+
+    render(<App ledger={ledger} />);
 
     expect(
-      await screen.findByRole('heading', { name: 'Income' }),
+      await screen.findByRole('button', { name: 'Menu' }),
     ).toBeInTheDocument();
-    expect(window.location.hash).toBe('#/income');
+    expect(
+      screen.getByRole('button', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+  });
+
+  it('removes the home bottom navigation but keeps one Add expense', async () => {
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    window.location.hash = '#/?m=2026-11';
+
+    render(<App ledger={ledger} />);
+    await screen.findByText('Groceries');
+
+    for (const name of [
+      'Income',
+      'Transfers',
+      'Accounts',
+      'Categories',
+      'Backup',
+    ]) {
+      expect(
+        screen.queryByRole('button', { name }),
+      ).not.toBeInTheDocument();
+    }
+    expect(
+      screen.getAllByRole('button', { name: 'Add expense' }),
+    ).toHaveLength(1);
+  });
+
+  it('keeps the empty-state invitation on home', async () => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/';
+
+    render(<App ledger={ledger} />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Add your first expense' }),
+    ).toBeInTheDocument();
   });
 });
