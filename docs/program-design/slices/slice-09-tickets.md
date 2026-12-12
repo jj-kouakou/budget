@@ -1,7 +1,9 @@
 # Slice 09 Tickets — Faster entry and a menu
 
 - **Gate:** Ticket Breakdown (workflow step 6).
-- **Status:** planned 2026-12-12. Not built.
+- **Status:** built 2026-12-12; review pending. All five tickets implemented;
+  the build/review handoff records the manual pass and one test-infrastructure
+  change.
 - **Spec:** `docs/program-design/slices/slice-09-spec.md`.
 - **Scope:** `docs/product/slices/slice-09-scope.md`.
 - **Architecture:** `docs/architecture/slices/slice-09-architecture.md`.

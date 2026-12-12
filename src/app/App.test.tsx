@@ -8,6 +8,7 @@ import {
 } from '../domain/calendar';
 import {
   createBackupFile,
+  parseBackupFile,
   serializeBackup,
 } from '../domain/backup';
 import type { BackupData } from '../domain/backup';
@@ -773,5 +774,140 @@ describe('App menu', () => {
     expect(
       await screen.findByRole('heading', { name: 'Income' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('Slice 09 acceptance', () => {
+  it('quick-adds from the menu and remembers the category', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/';
+
+    render(<App ledger={ledger} />);
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Add expense' }),
+    );
+
+    await screen.findByRole('heading', { name: 'Add expense' });
+    await user.type(screen.getByLabelText('Amount'), '12.34');
+    await user.click(screen.getByRole('button', { name: 'Groceries' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText('Spent'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Spent').closest('.spent')).toHaveTextContent(
+      '12.34',
+    );
+    expect((await db.settings.get('app'))?.lastExpenseCategoryId).toBe(
+      'cat_groceries',
+    );
+    expect(window.location.hash).toBe(
+      `#/?m=${monthOf(todayLocalDate())}`,
+    );
+  });
+
+  it('keeps the bar after visiting Income from the menu and closes the menu', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/';
+
+    render(<App ledger={ledger} />);
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    let dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Income' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Income' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Home' }));
+
+    expect(
+      await screen.findByRole('heading', {
+        name: formatMonth(monthOf(todayLocalDate())),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    '#/income',
+    '#/transfers',
+    '#/accounts',
+    '#/categories',
+    '#/backup',
+  ])('reaches Add expense from %s', async (hash) => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = hash;
+
+    render(<App ledger={ledger} />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Add expense' }),
+    );
+
+    expect(window.location.hash).toBe('#/add');
+    expect(
+      await screen.findByRole('heading', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+  });
+
+  it('cannot open the menu on a form route', async () => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/add';
+
+    render(<App ledger={ledger} />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Menu' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('restores quick-add entries and drops the remembered categories', async () => {
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: todayLocalDate(),
+    });
+    await ledger.addIncome({
+      amountMinor: 240000,
+      categoryId: 'cat_other',
+      accountId: checking.id,
+      date: todayLocalDate(),
+    });
+
+    const file = createBackupFile(
+      await ledger.readBackupData(),
+      new Date('2026-12-12T10:00:00.000Z'),
+    );
+    await ledger.restoreBackup(parseBackupFile(serializeBackup(file)).data);
+
+    expect(await db.entries.count()).toBe(2);
+    expect(
+      await ledger.monthSummary(monthOf(todayLocalDate())),
+    ).toMatchObject({ totalMinor: 1234 });
+    const settings = await ledger.getSettings();
+    expect(settings.lastExpenseCategoryId).toBeUndefined();
+    expect(settings.lastIncomeCategoryId).toBeUndefined();
   });
 });

@@ -4,8 +4,12 @@
 every non-form screen, the add forms open with the amount focused and the last
 category for that kind preselected, and one menu reaches every screen.
 
-**Status:** planned 2026-12-12. Not built. The scope, this architecture, the
-program design, and the tickets are written; the build is the next session.
+**Status:** built 2026-12-12; review pending. Built as designed. One
+test-infrastructure change landed with the build: `src/test/setup.ts` raises
+Testing Library's async ceiling to 3s because fake-indexeddb live queries
+occasionally exceed the default 1s under the parallel full suite. No product
+behavior diverged. Boundary decision 7 remains open: the background is not
+`inert`; a real screen-reader check was not available.
 
 Extends `docs/architecture/north-star.md`,
 `docs/architecture/slices/slice-01-architecture.md`,

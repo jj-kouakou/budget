@@ -1,7 +1,8 @@
 # Slice 09 Program Design Spec — Faster entry and a menu
 
 - **Gate:** Slice Program Design (workflow step 5).
-- **Status:** planned 2026-12-12. Not built.
+- **Status:** built 2026-12-12; review pending. No product divergence. See
+  `docs/agents/slice-09-build-review-handoff.md`.
 - **Sources:** `docs/product/slices/slice-09-scope.md`,
   `docs/architecture/slices/slice-09-architecture.md`,
   `docs/architecture/north-star.md`,
