@@ -12,12 +12,12 @@ behavior differed, updated the ticket checklists, and re-checked the backlog.
 
 | Ref | Commit | Meaning |
 |---|---|---|
-| `slice-09` | `17204b5` plus this docs commit | build, review record, close-out reconciliation |
-| `master` | `d1878fc` | slice 09 gate docs; not yet merged with the build |
-| `origin/master` | `948560a` | one commit behind local `master` |
+| `slice-09` | `ea7e924` plus the release record | build, review record, close-out reconciliation |
+| `master` | `577c57c` | `--no-ff` merge of `slice-09`; pushed to `origin/master` |
+| `origin/master` | `577c57c` | deployed; release record follows on top |
 
-`slice-09` is 7 commits ahead of `master`. Slice 9 is built, reviewed, and
-closed out, but **not merged, pushed, or deployed**. Release is the next step.
+Slice 9 is built, reviewed, closed out, merged, pushed, and deployed. The
+release verification is below.
 
 ## 1. All tickets pass their tests — confirmed
 
@@ -134,9 +134,21 @@ and income categories.** Nothing learned in slice 9 reorders it:
   real ledger and restore it into a local copy before any migration work; keep
   existing category ids and history labels stable.
 - Slice 5's real-data last-month comparison is now due (December 2026). Run it
-  during release verification; it does not reorder the slice list.
+  before adding more reporting; it does not reorder the slice list.
 
-Release slice 9 before starting slice 10.
+Slice 9 is released. Slice 10 can start.
+
+## Release — verified 2026-12-12
+
+- `git merge --no-ff slice-09` produced `577c57c` on `master`; the merge tree
+  equals `slice-09` (`git diff --stat slice-09 master` empty).
+- `git push origin master` updated `948560a..577c57c`.
+- GitHub Actions “Deploy to GitHub Pages” run `49012072689` completed with
+  build and deploy green.
+- The live site at https://jj-kouakou.github.io/budget/ returns `200` and
+  serves `assets/index-DID13wCo.js`, the same hash as the local production
+  build. The live bundle contains `app-menu`, `Add income`, and
+  `entry-summary`.
 
 ## Manual verification evidence and limits
 
@@ -161,8 +173,6 @@ Still not verified:
 
 ## Next
 
-1. Release: merge `slice-09` into `master`, push, deploy, and verify the live
-   bundle.
-2. Run slice 5's real-data last-month comparison during release verification.
-3. Scope slice 10 — separate expense and income categories — in a fresh
+1. Run slice 5's real-data last-month comparison.
+2. Scope slice 10 — separate expense and income categories — in a fresh
    session. Export and test-restore the real ledger before any migration work.

@@ -18,7 +18,7 @@ The app replaces the spreadsheet that gets abandoned in week three.
 | 8 | Record transfers | Move money between their own accounts, including paying a credit card, without counting it as spending. | Done — deployed 2026-11-12 at https://jj-kouakou.github.io/budget/ |
 | 7 | Record income | Record money coming in, categorized, and see or correct it without inflating spending. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 6 | Track account balances | Enter opening balances and see what each account holds or owes. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
-| 9 | Faster entry and a menu | Start an expense from any screen in two or three taps; reach every screen from one menu; the app remembers the last category used for expenses and for income. | Done — built and reviewed 2026-12-12; release pending |
+| 9 | Faster entry and a menu | Start an expense from any screen in two or three taps; reach every screen from one menu; the app remembers the last category used for expenses and for income. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Next — not yet scoped |
 
 ## Why this order
@@ -198,10 +198,16 @@ The app replaces the spreadsheet that gets abandoned in week three.
   gets worse. Two constraints carry into slice 10: it will change the backup
   file format, so export a fresh backup of the real ledger and restore it into
   a local copy before any migration work; and it must keep existing category
-  ids and history labels stable. Release slice 9 before starting slice 10.
+  ids and history labels stable. Slice 9 is released; slice 10 can start.
   Slice 5's real-data last-month comparison is now due (December 2026) and
-  should be run during release verification; it does not reorder the slice
+  should be run before adding more reporting; it does not reorder the slice
   list.
+- **Slice 9 release verified 2026-12-12:** `slice-09` was merged into `master`
+  at `577c57c` with `--no-ff`, pushed, and deployed by GitHub Actions run
+  `49012072689` (build and deploy green). The live site returns `200` and
+  serves `assets/index-DID13wCo.js`, the same bundle as the local production
+  build; the bundle contains the menu and quick-add code. The release step is
+  done.
 
 ## Out of scope
 
