@@ -15,6 +15,13 @@ to decide a shift. Slice 10 is in progress; the next gate is architecture.
   recent category terms.
 - This handoff.
 
+## Repository state
+
+- Scope doc: `86719d9` — `docs: scope slice 10 category sides`.
+- Status move: `f5a4e6a` — `docs: open slice 10`.
+- `master` is ahead of `origin/master` by the status and handoff commits;
+  this gate does not push or deploy.
+
 ## Priority check (wayfinder)
 
 **Destination:** the user can use the app as their only ledger — log in
