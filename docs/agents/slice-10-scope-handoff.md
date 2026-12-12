@@ -4,13 +4,13 @@
 
 Slice scoping (workflow step 3) for slice 10 — complete. The gate re-checked
 the backlog order and kept slice 10 next. No reordering; the user did not need
-to decide a shift.
+to decide a shift. Slice 10 is in progress; the next gate is architecture.
 
 ## Artifacts
 
 - `docs/product/slices/slice-10-scope.md` — new, user-facing scope only.
-- `docs/product/backlog.md` — slice 10 marked `Next — scoped 2026-12-12`; the
-  order rationale records this gate.
+- `docs/product/backlog.md` — slice 10 marked `In progress — scoped
+  2026-12-12`; the order rationale records this gate.
 - `CONTEXT.md` — category side and the expense, income, both, suggested, and
   recent category terms.
 - This handoff.
@@ -158,6 +158,10 @@ changes; the scope already defines the user-facing terms.
   and the new v2 backup must be refused by an old cached app.
 - Slice 9's remembered-category settings are device-only and must survive the
   migration without preselecting a category that is no longer valid.
+- A follow-up re-check on 2026-12-12 re-read the vision, backlog, and north
+  star against the real ledger (111 entries; both income entries filed under
+  `Other`, which expenses also use) and found no reason to reorder. Slice 10
+  moved to in progress; the scope doc is unchanged.
 - Physical-phone checks remain unexercised.
 - Single-tab assumption; no cross-tab coordination.
 - The scope's unused-original-starter rule diverges from the research note's
