@@ -351,6 +351,30 @@ describe('EntryEditorScreen', () => {
       categoryId: 'cat_groceries',
     });
   });
+
+  it('does not autofocus, summarize, or rewrite the remembered category when editing', async () => {
+    const entry = await addExpense(4500, 'cat_groceries', '2026-11-02');
+    await db.settings.update('app', {
+      lastExpenseCategoryId: 'cat_fun',
+    });
+    const user = await openFromCategoryList(
+      /45\.00 on 2026-11-02, Checking/,
+    );
+
+    expect(screen.getByLabelText('Amount')).not.toHaveFocus();
+    expect(document.querySelector('.entry-summary')).toBeNull();
+
+    await user.clear(screen.getByLabelText('Amount'));
+    await user.type(screen.getByLabelText('Amount'), '40.00');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(async () => {
+      expect((await db.entries.get(entry.id))?.amountMinor).toBe(4000);
+    });
+    expect((await db.settings.get('app'))?.lastExpenseCategoryId).toBe(
+      'cat_fun',
+    );
+  });
 });
 
 describe('EntryEditorScreen removal', () => {

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { monthOf, todayLocalDate } from '../../domain/calendar';
@@ -288,5 +294,113 @@ describe('AddExpenseScreen', () => {
       await screen.findByText('That category is archived. Choose another.'),
     ).toBeInTheDocument();
     expect(await db.entries.count()).toBe(0);
+  });
+
+  it('preselects the remembered expense category', async () => {
+    await db.settings.update('app', {
+      lastExpenseCategoryId: 'cat_groceries',
+    });
+
+    await renderForm();
+
+    expect(screen.getByRole('button', { name: 'Groceries' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('ignores an archived remembered category', async () => {
+    const user = userEvent.setup();
+    await db.categories.update('cat_groceries', { archived: true });
+    await db.settings.update('app', {
+      lastExpenseCategoryId: 'cat_groceries',
+    });
+
+    await renderForm();
+
+    const categoryGroup = screen.getByRole('group', { name: 'Category' });
+    expect(
+      within(categoryGroup).queryAllByRole('button', { pressed: true }),
+    ).toHaveLength(0);
+
+    await user.type(screen.getByLabelText('Amount'), '10');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText('Choose a category.'),
+    ).toBeInTheDocument();
+    expect(await db.entries.count()).toBe(0);
+  });
+
+  it('ignores a deleted remembered category', async () => {
+    await db.settings.update('app', {
+      lastExpenseCategoryId: 'cat_missing',
+    });
+
+    await renderForm();
+
+    const categoryGroup = screen.getByRole('group', { name: 'Category' });
+    expect(
+      within(categoryGroup).queryAllByRole('button', { pressed: true }),
+    ).toHaveLength(0);
+  });
+
+  it('leaves no category pressed when none is remembered', async () => {
+    await renderForm();
+
+    const categoryGroup = screen.getByRole('group', { name: 'Category' });
+    expect(
+      within(categoryGroup).queryAllByRole('button', { pressed: true }),
+    ).toHaveLength(0);
+  });
+
+  it('remembers the saved category', async () => {
+    const user = userEvent.setup();
+    await renderForm();
+
+    await user.type(screen.getByLabelText('Amount'), '12.34');
+    await user.click(screen.getByRole('button', { name: 'Groceries' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(async () => {
+      expect(await db.entries.count()).toBe(1);
+    });
+    expect((await db.settings.get('app'))?.lastExpenseCategoryId).toBe(
+      'cat_groceries',
+    );
+  });
+
+  it('focuses the amount in add mode', async () => {
+    await renderForm();
+
+    expect(screen.getByLabelText('Amount')).toHaveFocus();
+  });
+
+  it('summarizes the chosen category, account, and date', async () => {
+    const user = userEvent.setup();
+    await renderForm();
+
+    expect(
+      screen.getByText('Choose a category · Checking · Checking · Today'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Groceries' }));
+    expect(
+      screen.getByText('Groceries · Checking · Checking · Today'),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Visa · Credit card' }),
+    );
+    expect(
+      screen.getByText('Groceries · Visa · Credit card · Today'),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Date'), {
+      target: { value: '2026-11-02' },
+    });
+    expect(
+      screen.getByText('Groceries · Visa · Credit card · 2026-11-02'),
+    ).toBeInTheDocument();
   });
 });

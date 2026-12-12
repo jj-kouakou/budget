@@ -326,4 +326,57 @@ describe('AddIncomeScreen', () => {
     expect(window.location.hash).toBe('#/income');
     expect(await db.entries.count()).toBe(0);
   });
+
+  it('preselects the remembered income category without touching the expense default', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    await db.settings.update('app', {
+      lastExpenseCategoryId: 'cat_groceries',
+      lastIncomeCategoryId: 'cat_other',
+    });
+
+    await renderForm();
+
+    expect(screen.getByRole('button', { name: 'Other' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Groceries' }),
+    ).toHaveAttribute('aria-pressed', 'false');
+
+    await user.type(screen.getByLabelText('Amount'), '2400.00');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(async () => {
+      expect(await db.entries.count()).toBe(1);
+    });
+    expect((await db.settings.get('app'))?.lastExpenseCategoryId).toBe(
+      'cat_groceries',
+    );
+  });
+
+  it('focuses the amount in add mode', async () => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+
+    await renderForm();
+
+    expect(screen.getByLabelText('Amount')).toHaveFocus();
+  });
+
+  it('summarizes the chosen income category, account, and date', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+
+    await renderForm();
+
+    expect(
+      screen.getByText('Choose a category · Checking · Checking · Today'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Other' }));
+    expect(
+      screen.getByText('Other · Checking · Checking · Today'),
+    ).toBeInTheDocument();
+  });
 });
