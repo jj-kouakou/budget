@@ -4,10 +4,11 @@ This project uses: TypeScript + React (function components) + Vite, Dexie
 (IndexedDB) for local-first persistence, `vite-plugin-pwa` for offline/service
 worker concerns, Vitest + React Testing Library for tests.
 
-No tooling config exists yet at time of writing — there is no `package.json`,
-`tsconfig.json`, or ESLint config in the repo. Where a line below says what
-"would enforce" a rule, it names the tool that would do so **once that config
-lands**; nothing is mechanically enforced today.
+`package.json` and `tsconfig.json` exist. The compiler runs in strict mode with
+`verbatimModuleSyntax`, `noUncheckedIndexedAccess`, and the ES2024 DOM library,
+and `npm run typecheck` runs `tsc --noEmit`. There is still no ESLint config.
+Where a line below says what "would enforce" a rule, it names the tool that
+would do so once that config lands; today only the `tsc` checks apply.
 
 Two ground rules apply to every review:
 
@@ -135,11 +136,7 @@ not the plugin; no `rule://` rule is `ts-test-*`/`ts-design-*`-prefixed.
   of an underscore-prefixed binding. Tooling: would be caught by ESLint
   `@typescript-eslint/no-unused-vars` with `caughtErrors: "all"`; `tsc`
   `noUnusedLocals` does **not** cover catch bindings. Not enforced today.
-- `ts-import-type` — use top-level `import type` for type-only dependencies,
-  never inline `import("pkg").Type` in annotations (ambient `.d.ts` globals and
-  generator-owned files excepted). Tooling: would be caught by ESLint
-  `@typescript-eslint/consistent-type-imports` plus `verbatimModuleSyntax: true`
-  in `tsconfig`. Not enforced today.
+- `ts-import-type` — use top-level `import type` for type-only dependencies, never inline `import("pkg").Type` in annotations (ambient `.d.ts` globals and generator-owned files excepted). Tooling: enforced today by `verbatimModuleSyntax: true` in `tsconfig`; ESLint `@typescript-eslint/consistent-type-imports` would add the same check plus ordering.
 - `ts-no-any` — no `: any` or `as any`; use `unknown` + schema parse at
   boundaries, a type guard in-process, or a named cast with a one-line reason
   when the compiler is genuinely wrong. Tooling: would be caught by ESLint

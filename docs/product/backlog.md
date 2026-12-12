@@ -16,8 +16,9 @@ The app replaces the spreadsheet that gets abandoned in week three.
 | 4 | Manage categories | Add, rename, archive, and unarchive categories so the breakdown matches how they think about their money. | Done — deployed 2026-11-11 at https://jj-kouakou.github.io/budget/ |
 | 5 | Compare with last month | See last month's category totals beside this month's. | Done — deployed 2026-11-11 at https://jj-kouakou.github.io/budget/ |
 | 8 | Record transfers | Move money between their own accounts, including paying a credit card, without counting it as spending. | Done — deployed 2026-11-12 at https://jj-kouakou.github.io/budget/ |
-| 7 | Record income | Record money coming in, categorized, and see or correct it without inflating spending. | Done — built and reviewed 2026-11-12 |
-| 6 | Track account balances | Enter opening balances and see what each account holds or owes. | Done — built and reviewed 2026-11-12 |
+| 7 | Record income | Record money coming in, categorized, and see or correct it without inflating spending. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
+| 6 | Track account balances | Enter opening balances and see what each account holds or owes. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
+| 9 | Faster entry and a menu | Start an expense from any screen in two or three taps; reach every screen from one menu; the app remembers the last category used for expenses and for income. | Planned — scope, architecture, spec, and tickets written 2026-12-12 |
 
 ## Why this order
 
@@ -169,6 +170,20 @@ The app replaces the spreadsheet that gets abandoned in week three.
   intend by `listAccounts()` order rather than assume creation order; two
   transfer fixtures were repaired for this on the slice 6 branch. Nothing
   learned this slice adds or reorders backlog work.
+- **The 2026-12-12 planning session pulled slice 9 (faster entry and a
+  menu).** The ledger is complete and live; the next constraint is the
+  product's own survival metric, logging at the moment of spending. Entry
+  currently costs four taps plus typing and can require scrolling, and every
+  screen is reached only through home. Slice 9 changes no stored shape —
+  `SCHEMA_VERSION` and `BACKUP_SCHEMA_VERSION` stay `1`, no table, index, or
+  backup field changes — and adds only two device-state settings fields. It
+  does not pull the separate expense/income category work forward; the last
+  category is remembered, but categories stay one shared list for now.
+- **Release verified 2026-12-12:** slices 6, 7, and 8 are merged, pushed, and
+  deployed. `master` equals `origin/master` at `948560a`, and the live bundle
+  matches local `dist/`. The statuses above and the stale release note above
+  are corrected; the remaining validation is slice 5's real-data last-month
+  comparison, which can now run because a complete prior month exists.
 
 ## Out of scope
 
@@ -181,4 +196,5 @@ These are outside the product, not deferred slices:
 - Recurring templates, bill reminders, or auto-posting.
 - Shared or household access; no sign-in, no user accounts, no second user.
 - A native mobile app; the installable phone app is the product.
-- A laptop view.
+- A laptop view. The phone-first column stays; the menu is a popover on a wide
+  screen, not a second layout.
