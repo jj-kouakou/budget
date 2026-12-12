@@ -5627,3 +5627,211 @@ describe('opening balance backup round-trip', () => {
     expect(BACKUP_SCHEMA_VERSION).toBe(1);
   });
 });
+
+describe('remembered categories', () => {
+  async function setup() {
+    const db = openDatabase();
+    const ledger = createLedger(db);
+    await ledger.initialize();
+    const account = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    return { db, ledger, account };
+  }
+
+  it('addExpense remembers the expense category and preserves other settings', async () => {
+    const { db, ledger, account } = await setup();
+    await db.settings.update('app', {
+      lastBackupAt: '2026-11-09T08:00:00.000Z',
+    });
+
+    await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+
+    expect(await db.settings.get('app')).toEqual({
+      id: 'app',
+      currency: 'CAD',
+      currencyExponent: 2,
+      lastAccountId: account.id,
+      lastExpenseCategoryId: 'cat_groceries',
+      lastBackupAt: '2026-11-09T08:00:00.000Z',
+    });
+  });
+
+  it('addIncome remembers the income category and leaves lastAccountId alone', async () => {
+    const { db, ledger, account } = await setup();
+    await db.settings.update('app', { lastAccountId: 'acct-previous' });
+
+    await ledger.addIncome({
+      amountMinor: 240000,
+      categoryId: 'cat_other',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+
+    expect(await db.settings.get('app')).toEqual({
+      id: 'app',
+      currency: 'CAD',
+      currencyExponent: 2,
+      lastAccountId: 'acct-previous',
+      lastIncomeCategoryId: 'cat_other',
+    });
+  });
+
+  it('keeps expense and income remembered categories independent', async () => {
+    const { db, ledger, account } = await setup();
+
+    await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    expect(
+      (await db.settings.get('app'))?.lastIncomeCategoryId,
+    ).toBeUndefined();
+
+    await ledger.addIncome({
+      amountMinor: 240000,
+      categoryId: 'cat_other',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+
+    const settings = await db.settings.get('app');
+    expect(settings?.lastExpenseCategoryId).toBe('cat_groceries');
+    expect(settings?.lastIncomeCategoryId).toBe('cat_other');
+  });
+
+  it('updates write neither remembered field', async () => {
+    const { db, ledger, account } = await setup();
+    const expense = await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    const income = await ledger.addIncome({
+      amountMinor: 240000,
+      categoryId: 'cat_other',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    await db.settings.update('app', {
+      lastExpenseCategoryId: 'cat_groceries',
+      lastIncomeCategoryId: 'cat_other',
+    });
+
+    await ledger.updateExpense(expense.id, {
+      amountMinor: 2000,
+      categoryId: 'cat_fun',
+      accountId: account.id,
+      date: '2026-11-03',
+    });
+    await ledger.updateIncome(income.id, {
+      amountMinor: 250000,
+      categoryId: 'cat_other',
+      accountId: account.id,
+      date: '2026-11-03',
+    });
+
+    expect(await db.settings.get('app')).toEqual({
+      id: 'app',
+      currency: 'CAD',
+      currencyExponent: 2,
+      lastAccountId: account.id,
+      lastExpenseCategoryId: 'cat_groceries',
+      lastIncomeCategoryId: 'cat_other',
+    });
+  });
+
+  it('a failed add writes no entry and leaves settings unchanged', async () => {
+    const { db, ledger, account } = await setup();
+    await db.settings.update('app', {
+      lastExpenseCategoryId: 'cat_groceries',
+    });
+    const before = await db.settings.get('app');
+
+    const error = await ledger
+      .addExpense({
+        amountMinor: 100,
+        categoryId: 'cat_missing',
+        accountId: account.id,
+        date: '2026-11-02',
+      })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(LedgerError);
+    expect(error).toMatchObject({ code: 'unknown-category' });
+    expect(await db.entries.count()).toBe(0);
+    expect(await db.settings.get('app')).toEqual(before);
+  });
+
+  it('readBackupData and createBackupFile omit the remembered categories', async () => {
+    const { db, ledger } = await setup();
+    await db.settings.update('app', {
+      lastExpenseCategoryId: 'cat_groceries',
+      lastIncomeCategoryId: 'cat_other',
+    });
+
+    const data = await ledger.readBackupData();
+
+    expect(data.settings).toEqual({ currency: 'CAD', currencyExponent: 2 });
+    expect('lastExpenseCategoryId' in data.settings).toBe(false);
+    expect('lastIncomeCategoryId' in data.settings).toBe(false);
+
+    const file = createBackupFile(
+      data,
+      new Date('2026-12-12T10:00:00.000Z'),
+    );
+    const text = serializeBackup(file);
+    expect(file.data.settings).toEqual({
+      currency: 'CAD',
+      currencyExponent: 2,
+    });
+    expect(text).not.toContain('lastExpenseCategoryId');
+    expect(text).not.toContain('lastIncomeCategoryId');
+  });
+
+  it('restoreBackup drops both remembered categories', async () => {
+    const { db, ledger, account } = await setup();
+    await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    await ledger.addIncome({
+      amountMinor: 240000,
+      categoryId: 'cat_other',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+
+    await ledger.restoreBackup({
+      accounts: [],
+      categories: [],
+      entries: [],
+      settings: { currency: 'CAD', currencyExponent: 2 },
+    });
+
+    const settings = await ledger.getSettings();
+    expect(settings).toEqual({
+      id: 'app',
+      currency: 'CAD',
+      currencyExponent: 2,
+    });
+    expect(settings.lastExpenseCategoryId).toBeUndefined();
+    expect(settings.lastIncomeCategoryId).toBeUndefined();
+  });
+
+  it('keeps both schema versions at 1', () => {
+    expect(SCHEMA_VERSION).toBe(1);
+    expect(BACKUP_SCHEMA_VERSION).toBe(1);
+  });
+});
