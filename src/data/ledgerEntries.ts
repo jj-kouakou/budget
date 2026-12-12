@@ -49,6 +49,7 @@ export function createEntriesApi(db: BudgetDatabase) {
           await db.settings.put({
             ...settings,
             lastAccountId: input.accountId,
+            lastExpenseCategoryId: input.categoryId,
           });
 
           return entry;
@@ -325,8 +326,23 @@ export function createEntriesApi(db: BudgetDatabase) {
         db.accounts,
         db.categories,
         db.entries,
+        db.settings,
         async () => {
-          return createEntry(db, { kind: 'income', ...input });
+          const entry = await createEntry(db, {
+            kind: 'income',
+            ...input,
+          });
+
+          const settings = await db.settings.get('app');
+          if (!settings) {
+            throw new Error('Ledger not initialized');
+          }
+          await db.settings.put({
+            ...settings,
+            lastIncomeCategoryId: input.categoryId,
+          });
+
+          return entry;
         },
       );
     },

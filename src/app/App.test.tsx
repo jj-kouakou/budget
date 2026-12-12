@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -8,6 +8,7 @@ import {
 } from '../domain/calendar';
 import {
   createBackupFile,
+  parseBackupFile,
   serializeBackup,
 } from '../domain/backup';
 import type { BackupData } from '../domain/backup';
@@ -24,6 +25,7 @@ let ledger: Ledger;
 beforeEach(async () => {
   db = new BudgetDatabase(`budget-test-${crypto.randomUUID()}`);
   window.location.hash = '';
+  window.history.replaceState(null, '');
   ledger = createLedger(db);
   await ledger.initialize();
 });
@@ -458,18 +460,454 @@ describe('App backup and restore', () => {
     expect(await screen.findByText('No income yet.')).toBeInTheDocument();
   });
 
-  it('navigates home to the income list from the Income button', async () => {
+});
+
+describe('App shell action bar', () => {
+  it('shows Add expense and Menu on home', async () => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/';
+
+    render(<App ledger={ledger} />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Menu' }),
+    ).toBeInTheDocument();
+  });
+
+  it('navigates to the add form from the bar', async () => {
     const user = userEvent.setup();
     await ledger.addAccount({ name: 'Checking', type: 'checking' });
     window.location.hash = '#/';
 
     render(<App ledger={ledger} />);
-    await screen.findByRole('heading', { name: formatMonth(monthOf(todayLocalDate())) });
-    await user.click(screen.getByRole('button', { name: 'Income' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Add expense' }),
+    );
+
+    expect(window.location.hash).toBe('#/add');
+    expect(
+      await screen.findByRole('heading', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+  });
+
+  it('hides the bar on the four form routes', async () => {
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addAccount({ name: 'Visa', type: 'credit' });
+    const entry = await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+
+    for (const hash of [
+      '#/add',
+      '#/add/income',
+      '#/add/transfer',
+      `#/entry/${entry.id}`,
+    ]) {
+      window.location.hash = hash;
+      const view = render(<App ledger={ledger} />);
+      await screen.findByRole('main');
+
+      expect(
+        screen.queryByRole('button', { name: 'Add expense' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Menu' }),
+      ).not.toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it.each([
+    '#/category?m=2026-11&c=cat_groceries',
+    '#/income',
+    '#/transfers',
+    '#/accounts',
+    '#/categories',
+    '#/backup',
+  ])('shows the bar on %s', async (hash) => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = hash;
+
+    render(<App ledger={ledger} />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Menu' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+  });
+
+  it('removes the home bottom navigation but keeps one Add expense', async () => {
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    window.location.hash = '#/?m=2026-11';
+
+    render(<App ledger={ledger} />);
+    await screen.findByText('Groceries');
+
+    for (const name of [
+      'Income',
+      'Transfers',
+      'Accounts',
+      'Categories',
+      'Backup',
+    ]) {
+      expect(
+        screen.queryByRole('button', { name }),
+      ).not.toBeInTheDocument();
+    }
+    expect(
+      screen.getAllByRole('button', { name: 'Add expense' }),
+    ).toHaveLength(1);
+  });
+
+  it('keeps the empty-state invitation on home', async () => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/';
+
+    render(<App ledger={ledger} />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Add your first expense' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('App menu', () => {
+  async function openMenu() {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    await ledger.addAccount({ name: 'Visa', type: 'credit' });
+    window.location.hash = '#/';
+    render(<App ledger={ledger} />);
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    const dialog = await screen.findByRole('dialog');
+    return { user, dialog };
+  }
+
+  it('opens a modal dialog and focuses Close', async () => {
+    await openMenu();
+
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+
+  it('renders the groups and nine items in order', async () => {
+    const { dialog } = await openMenu();
+
+    expect(
+      within(dialog)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual(['Menu', 'Record', 'Browse', 'Manage']);
+    expect(
+      within(dialog)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([
+      'Close',
+      'Add expense',
+      'Add income',
+      'Add transfer',
+      'Home',
+      'Income',
+      'Transfers',
+      'Accounts',
+      'Categories',
+      'Backup',
+    ]);
+  });
+
+  it.each([
+    ['Add expense', '#/add'],
+    ['Add income', '#/add/income'],
+    ['Add transfer', '#/add/transfer'],
+    ['Home', `#/?m=${monthOf(todayLocalDate())}`],
+    ['Income', '#/income'],
+    ['Transfers', '#/transfers'],
+    ['Accounts', '#/accounts'],
+    ['Categories', '#/categories'],
+    ['Backup', '#/backup'],
+  ])('navigates to %s and closes the menu', async (item, hash) => {
+    const { user, dialog } = await openMenu();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: item }),
+    );
+
+    await waitFor(() => expect(window.location.hash).toBe(hash));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('closes on a backdrop click and returns focus to Menu', async () => {
+    const { user } = await openMenu();
+
+    const backdrop = document.querySelector('.app-menu-backdrop');
+    expect(backdrop).not.toBeNull();
+    await user.click(backdrop as Element);
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus();
+  });
+
+  it('closes on Escape and returns focus to Menu', async () => {
+    const { user } = await openMenu();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus();
+  });
+
+  it('closes on Close and returns focus to Menu', async () => {
+    const { user } = await openMenu();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus();
+  });
+
+  it('closes on back and keeps the current hash', async () => {
+    const { dialog } = await openMenu();
+    expect(dialog).toBeInTheDocument();
+    const hash = window.location.hash;
+
+    await act(async () => {
+      window.history.back();
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(window.location.hash).toBe(hash);
+    expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus();
+  });
+
+  it('pushes one history entry on open and replaces it on close', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('button', { name: 'Menu' });
+    const before = window.history.length;
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    await screen.findByRole('dialog');
+
+    expect(window.history.length).toBe(before + 1);
+    expect(window.history.state).toEqual({ appMenu: true });
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(window.history.state).toBe(null);
+    expect(window.history.length).toBe(before + 1);
+  });
+
+  it('does not push a second entry when the trigger closes the menu', async () => {
+    const { user } = await openMenu();
+    const openedLength = window.history.length;
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(window.history.length).toBe(openedLength);
+    expect(window.history.state).toBe(null);
+  });
+
+  it('wraps Tab and Shift+Tab inside the dialog', async () => {
+    const { user, dialog } = await openMenu();
+
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(
+      within(dialog).getByRole('button', { name: 'Backup' }),
+    ).toHaveFocus();
+
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+
+  it('closes when the route changes externally', async () => {
+    await openMenu();
+
+    window.location.hash = '#/income';
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(window.location.hash).toBe('#/income');
+    expect(
+      await screen.findByRole('heading', { name: 'Income' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Slice 09 acceptance', () => {
+  it('quick-adds from the menu and remembers the category', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/';
+
+    render(<App ledger={ledger} />);
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Add expense' }),
+    );
+
+    await screen.findByRole('heading', { name: 'Add expense' });
+    await user.type(screen.getByLabelText('Amount'), '12.34');
+    await user.click(screen.getByRole('button', { name: 'Groceries' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText('Spent'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Spent').closest('.spent')).toHaveTextContent(
+      '12.34',
+    );
+    expect((await db.settings.get('app'))?.lastExpenseCategoryId).toBe(
+      'cat_groceries',
+    );
+    expect(window.location.hash).toBe(
+      `#/?m=${monthOf(todayLocalDate())}`,
+    );
+  });
+
+  it('keeps the bar after visiting Income from the menu and closes the menu', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/';
+
+    render(<App ledger={ledger} />);
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    let dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Income' }));
 
     expect(
       await screen.findByRole('heading', { name: 'Income' }),
     ).toBeInTheDocument();
-    expect(window.location.hash).toBe('#/income');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Home' }));
+
+    expect(
+      await screen.findByRole('heading', {
+        name: formatMonth(monthOf(todayLocalDate())),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    '#/income',
+    '#/transfers',
+    '#/accounts',
+    '#/categories',
+    '#/backup',
+  ])('reaches Add expense from %s', async (hash) => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = hash;
+
+    render(<App ledger={ledger} />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Add expense' }),
+    );
+
+    expect(window.location.hash).toBe('#/add');
+    expect(
+      await screen.findByRole('heading', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+  });
+
+  it('cannot open the menu on a form route', async () => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/add';
+
+    render(<App ledger={ledger} />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Menu' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('restores quick-add entries and drops the remembered categories', async () => {
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: todayLocalDate(),
+    });
+    await ledger.addIncome({
+      amountMinor: 240000,
+      categoryId: 'cat_other',
+      accountId: checking.id,
+      date: todayLocalDate(),
+    });
+
+    const file = createBackupFile(
+      await ledger.readBackupData(),
+      new Date('2026-12-12T10:00:00.000Z'),
+    );
+    await ledger.restoreBackup(parseBackupFile(serializeBackup(file)).data);
+
+    expect(await db.entries.count()).toBe(2);
+    expect(
+      await ledger.monthSummary(monthOf(todayLocalDate())),
+    ).toMatchObject({ totalMinor: 1234 });
+    const settings = await ledger.getSettings();
+    expect(settings.lastExpenseCategoryId).toBeUndefined();
+    expect(settings.lastIncomeCategoryId).toBeUndefined();
   });
 });

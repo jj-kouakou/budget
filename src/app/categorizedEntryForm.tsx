@@ -16,6 +16,7 @@ export function CategorizedEntryFields({
   accounts,
   categories,
   archivedCategoryId,
+  autoFocusAmount,
   errors,
   onClearError,
 }: {
@@ -31,6 +32,7 @@ export function CategorizedEntryFields({
   accounts: Account[];
   categories: Category[];
   archivedCategoryId?: string;
+  autoFocusAmount?: boolean;
   errors: EntryFieldErrors;
   onClearError: (field: keyof EntryFieldErrors) => void;
 }) {
@@ -43,6 +45,7 @@ export function CategorizedEntryFields({
           type="text"
           inputMode="decimal"
           autoComplete="off"
+          autoFocus={autoFocusAmount}
           value={amountText}
           aria-describedby={
             errors.amount ? `${idPrefix}-amount-error` : undefined

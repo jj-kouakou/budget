@@ -18,7 +18,8 @@ The app replaces the spreadsheet that gets abandoned in week three.
 | 8 | Record transfers | Move money between their own accounts, including paying a credit card, without counting it as spending. | Done — deployed 2026-11-12 at https://jj-kouakou.github.io/budget/ |
 | 7 | Record income | Record money coming in, categorized, and see or correct it without inflating spending. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 6 | Track account balances | Enter opening balances and see what each account holds or owes. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
-| 9 | Faster entry and a menu | Start an expense from any screen in two or three taps; reach every screen from one menu; the app remembers the last category used for expenses and for income. | Planned — scope, architecture, spec, and tickets written 2026-12-12 |
+| 9 | Faster entry and a menu | Start an expense from any screen in two or three taps; reach every screen from one menu; the app remembers the last category used for expenses and for income. | Done — built and reviewed 2026-12-12; release pending |
+| 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Next — not yet scoped |
 
 ## Why this order
 
@@ -184,6 +185,23 @@ The app replaces the spreadsheet that gets abandoned in week three.
   matches local `dist/`. The statuses above and the stale release note above
   are corrected; the remaining validation is slice 5's real-data last-month
   comparison, which can now run because a complete prior month exists.
+- **The 2026-12-12 slice 9 close-out marked slice 9 done; slice 10 (separate
+  expense and income categories) is still the right next slice.** No
+  reordering. Slice 9 changed no stored data: the two remembered categories
+  are device state, absent from the backup, and the backup format is
+  unchanged. The build confirmed the bar and menu are UI only. The next
+  user-facing gap is the one the feature research named: expense and income
+  share one category list, so a paycheck category appears in the expense
+  picker and a shopping category appears in income. Slice 9 deliberately
+  deferred recent-first ordering and an "All categories" picker to this slice;
+  with a larger suggested list, the picker must scale or the quick-add flow
+  gets worse. Two constraints carry into slice 10: it will change the backup
+  file format, so export a fresh backup of the real ledger and restore it into
+  a local copy before any migration work; and it must keep existing category
+  ids and history labels stable. Release slice 9 before starting slice 10.
+  Slice 5's real-data last-month comparison is now due (December 2026) and
+  should be run during release verification; it does not reorder the slice
+  list.
 
 ## Out of scope
 

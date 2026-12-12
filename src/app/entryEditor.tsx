@@ -36,6 +36,27 @@ function titleFor(
   return mode === 'add' ? `Add ${kind}` : `Correct ${kind}`;
 }
 
+function rememberedCategoryId(
+  kind: 'expense' | 'income',
+  mode: 'add' | 'edit',
+  entry: Entry | null,
+  settings: Settings,
+  categories: Category[],
+): string | null {
+  if (mode === 'edit') {
+    return entry?.categoryId ?? null;
+  }
+  const remembered =
+    kind === 'expense'
+      ? settings.lastExpenseCategoryId
+      : settings.lastIncomeCategoryId;
+  if (remembered === undefined) {
+    return null;
+  }
+  const category = categories.find((candidate) => candidate.id === remembered);
+  return category !== undefined && !category.archived ? remembered : null;
+}
+
 function removeLabelFor(kind: EditableEntryKind): string {
   return kind === 'expense' ? 'Remove entry' : `Remove ${kind}`;
 }
@@ -303,7 +324,9 @@ function EntryEditorForm({
       : formatAmountInput(entry.amountMinor, settings.currencyExponent),
   );
   const [categoryId, setCategoryId] = useState<string | null>(
-    storedCategoryId,
+    mode === 'add' && kind !== 'transfer'
+      ? rememberedCategoryId(kind, mode, entry, settings, categories)
+      : storedCategoryId,
   );
   const [accountId, setAccountId] = useState<string | null>(
     initialAccountId,
@@ -516,6 +539,32 @@ function EntryEditorForm({
   const transferPrefix: 'transfer-add' | 'transfer-edit' =
     mode === 'add' ? 'transfer-add' : 'transfer-edit';
 
+  const selectedCategory = categories.find(
+    (category) => category.id === categoryId,
+  );
+  const selectedAccount = accounts.find(
+    (account) => account.id === accountId,
+  );
+  const selectedDestination = accounts.find(
+    (account) => account.id === toAccountId,
+  );
+  const accountSummary =
+    selectedAccount === undefined
+      ? 'Choose an account'
+      : accountWithTypeLabel(selectedAccount.name, selectedAccount.type);
+  const destinationSummary =
+    selectedDestination === undefined
+      ? 'Choose an account'
+      : accountWithTypeLabel(
+          selectedDestination.name,
+          selectedDestination.type,
+        );
+  const summaryDate = date === todayLocalDate() ? 'Today' : date;
+  const summary =
+    kind === 'transfer'
+      ? `${accountSummary} → ${destinationSummary} · ${summaryDate}`
+      : `${selectedCategory?.name ?? 'Choose a category'} · ${accountSummary} · ${summaryDate}`;
+
   return (
     <section>
       <h1>{titleFor(kind, mode)}</h1>
@@ -532,6 +581,7 @@ function EntryEditorForm({
             date={date}
             onDateChange={setDate}
             accounts={accounts}
+            autoFocusAmount={mode === 'add'}
             errors={errors}
             onClearError={clearError}
           />
@@ -549,6 +599,7 @@ function EntryEditorForm({
             accounts={accounts}
             categories={categoryOptions}
             archivedCategoryId={entry?.categoryId}
+            autoFocusAmount={mode === 'add'}
             errors={errors}
             onClearError={clearError}
           />
@@ -558,6 +609,10 @@ function EntryEditorForm({
           <p role="alert" className="form-error">
             {errors.form}
           </p>
+        ) : null}
+
+        {mode === 'add' ? (
+          <p className="entry-summary">{summary}</p>
         ) : null}
 
         {mode === 'edit' && entry !== null ? (

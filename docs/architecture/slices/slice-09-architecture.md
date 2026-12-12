@@ -4,8 +4,14 @@
 every non-form screen, the add forms open with the amount focused and the last
 category for that kind preselected, and one menu reaches every screen.
 
-**Status:** planned 2026-12-12. Not built. The scope, this architecture, the
-program design, and the tickets are written; the build is the next session.
+**Status:** built and reviewed 2026-12-12; closed out 2026-12-12. Built as
+designed. One test-infrastructure change landed with the build:
+`src/test/setup.ts` raises Testing Library's async ceiling to 3s because
+fake-indexeddb live queries occasionally exceed the default 1s under the
+parallel full suite. No product behavior diverged. Boundary decision 7 remains
+open: the background is not `inert`; a real screen-reader check was not
+available. Close-out corrected the no-accounts edge case below: the first-run
+gate keeps the bar's Add expense from reaching the add screen.
 
 Extends `docs/architecture/north-star.md`,
 `docs/architecture/slices/slice-01-architecture.md`,
@@ -334,7 +340,7 @@ shell/menu behavior.
 | Menu open, phone back | Closes; the app stays on the current screen |
 | Menu open, route changes elsewhere | Closes through the route effect |
 | Menu opened twice quickly | One history entry; the second click is a no-op while open |
-| No accounts | Bar still shows Add expense; the add screen's AccountsNeeded gate explains and links to Accounts |
+| No accounts | The first-run gate redirects to Accounts and renders that screen with the bar. Bar Add expense redirects back to Accounts, so the add screen's `AccountsNeeded` gate is not reached while the ledger has zero accounts. Once an account exists, the bar opens Add expense normally. |
 | One category archived | It is absent from the picker; a remembered archived id is ignored |
 | 320px width | Bar buttons fit; no horizontal scroll; menu sheet scrolls internally |
 | 48rem boundary | Bar switches from fixed bottom to static top; menu from sheet to popover |

@@ -14,6 +14,7 @@ export function TransferFields({
   date,
   onDateChange,
   accounts,
+  autoFocusAmount,
   errors,
   onClearError,
 }: {
@@ -27,6 +28,7 @@ export function TransferFields({
   date: string;
   onDateChange: (value: string) => void;
   accounts: Account[];
+  autoFocusAmount?: boolean;
   errors: EntryFieldErrors;
   onClearError: (field: keyof EntryFieldErrors) => void;
 }) {
@@ -44,6 +46,7 @@ export function TransferFields({
           type="text"
           inputMode="decimal"
           autoComplete="off"
+          autoFocus={autoFocusAmount}
           value={amountText}
           aria-describedby={
             errors.amount ? `${idPrefix}-amount-error` : undefined

@@ -297,4 +297,45 @@ describe('AddTransferScreen', () => {
     expect(window.location.hash).toBe('#/transfers');
     expect(await db.entries.count()).toBe(0);
   });
+
+  it('focuses the amount in add mode', async () => {
+    await renderForm();
+
+    expect(screen.getByLabelText('Amount')).toHaveFocus();
+  });
+
+  it('summarizes the transfer and updates with the form', async () => {
+    await db.settings.update('app', { lastAccountId: visa.id });
+
+    await renderForm();
+
+    expect(
+      screen.getByText(
+        'Visa · Credit card → Checking · Checking · Today',
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Date'), {
+      target: { value: '2026-11-02' },
+    });
+    expect(
+      screen.getByText(
+        'Visa · Credit card → Checking · Checking · 2026-11-02',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('shows no category field or category summary', async () => {
+    await renderForm();
+
+    expect(
+      screen.queryByRole('group', { name: 'Category' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Checking · Checking → Visa · Credit card · Today',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Choose a category/)).not.toBeInTheDocument();
+  });
 });

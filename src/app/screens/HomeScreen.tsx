@@ -155,15 +155,6 @@ export function HomeScreen({
               );
             })}
           </ul>
-          <div className="actions">
-            <button
-              type="button"
-              className="button-primary"
-              onClick={() => navigate({ name: 'add' })}
-            >
-              Add expense
-            </button>
-          </div>
         </div>
       ) : (
         <>
@@ -197,35 +188,8 @@ export function HomeScreen({
               );
             })}
           </ul>
-          <div className="actions">
-            <button
-              type="button"
-              className="button-primary"
-              onClick={() => navigate({ name: 'add' })}
-            >
-              Add expense
-            </button>
-          </div>
         </>
       )}
-
-      <div className="actions">
-        <button type="button" onClick={() => navigate({ name: 'income' })}>
-          Income
-        </button>
-        <button type="button" onClick={() => navigate({ name: 'transfers' })}>
-          Transfers
-        </button>
-        <button type="button" onClick={() => navigate({ name: 'accounts' })}>
-          Accounts
-        </button>
-        <button type="button" onClick={() => navigate({ name: 'categories' })}>
-          Categories
-        </button>
-        <button type="button" onClick={() => navigate({ name: 'backup' })}>
-          Backup
-        </button>
-      </div>
     </section>
   );
 }

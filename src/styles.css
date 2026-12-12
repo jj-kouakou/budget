@@ -461,3 +461,147 @@ select {
     color: #94a3b8;
   }
 }
+
+.app-shell--with-bar {
+  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+}
+
+.app-bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 20;
+  border-top: 1px solid #cbd5e1;
+  background: #f8fafc;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.app-bar-inner {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 0.5rem 1rem;
+}
+
+.app-bar-add {
+  flex: 1;
+}
+
+.app-bar-menu {
+  flex: none;
+}
+
+.entry-summary {
+  color: #475569;
+  margin: 0.75rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 48rem) {
+  .app-shell--with-bar {
+    padding-bottom: 0;
+  }
+
+  .app-bar {
+    position: relative;
+    border-top: 0;
+    border-bottom: 1px solid #cbd5e1;
+    background: transparent;
+    padding-bottom: 0;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .app-bar {
+    background: #0f172a;
+    border-color: #334155;
+  }
+
+  .entry-summary {
+    color: #94a3b8;
+  }
+}
+
+.app-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background: rgb(15 23 42 / 0.45);
+}
+
+.app-menu {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 30;
+  max-height: 80vh;
+  overflow-y: auto;
+  border-radius: 1rem 1rem 0 0;
+  background: #ffffff;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+.app-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.app-menu-header h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.app-menu section h3 {
+  font-size: 0.85rem;
+  color: #475569;
+  margin: 1rem 0 0.35rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.app-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-menu li button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+@media (min-width: 48rem) {
+  .app-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: auto;
+    width: 18rem;
+    max-height: 70vh;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.75rem;
+    box-shadow: 0 12px 32px rgb(15 23 42 / 0.18);
+    padding: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-menu {
+    transition:
+      transform 160ms ease,
+      opacity 160ms ease;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .app-menu {
+    background: #1e293b;
+  }
+
+  .app-menu section h3 {
+    color: #94a3b8;
+  }
+}

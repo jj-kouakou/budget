@@ -1,7 +1,9 @@
 # Slice 09 Program Design Spec — Faster entry and a menu
 
 - **Gate:** Slice Program Design (workflow step 5).
-- **Status:** planned 2026-12-12. Not built.
+- **Status:** built and reviewed 2026-12-12; closed out 2026-12-12. No product
+  divergence. See `docs/agents/slice-09-build-review-handoff.md` and
+  `docs/agents/slice-09-closeout-handoff.md`.
 - **Sources:** `docs/product/slices/slice-09-scope.md`,
   `docs/architecture/slices/slice-09-architecture.md`,
   `docs/architecture/north-star.md`,
@@ -596,7 +598,7 @@ familiar. It does not duplicate the bar's "Add expense" name.
 | Menu open + external hash change | Closed by the route effect |
 | Menu opened twice | One history entry; no duplicate |
 | Trigger is focused, menu opens, focus trap | Close first; Tab cycles; Shift+Tab wraps |
-| No accounts | Bar Add expense opens the add screen's AccountsNeeded gate |
+| No accounts | The first-run gate redirects to Accounts and renders that screen with the bar. Bar Add expense redirects back to Accounts, so the add screen's `AccountsNeeded` gate is not reached while the ledger has zero accounts. Once an account exists, the bar opens Add expense normally. |
 | Wide screen | Bar is a static top header inside the 32rem column; menu is a popover |
 | 320px | Bar buttons fit; sheet scrolls; no horizontal scroll |
 | Keyboard covers the form | Bar is absent on form routes; forms still scroll |
