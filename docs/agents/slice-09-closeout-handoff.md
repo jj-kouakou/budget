@@ -116,7 +116,8 @@ unchanged.
 
 `docs/product/backlog.md` now marks slice 9 **Done — built and reviewed
 2026-12-12; release pending** and adds slice 10, separate expense and income
-categories, as **Next — not yet scoped**.
+categories, as **Next — not yet scoped**. The 2026-12-12 slice 10 scope gate
+has since scoped it (`docs/product/slices/slice-10-scope.md`).
 
 **The next slice is still the right one to pull: slice 10 — separate expense
 and income categories.** Nothing learned in slice 9 reorders it:
@@ -174,6 +175,8 @@ Still not verified:
 
 ## Next
 
-1. Scope slice 10 — separate expense and income categories — in a fresh
-   session. Export and test-restore the real ledger before any migration work.
+1. Slice 10 — separate expense and income categories — is scoped; see
+   `docs/agents/slice-10-scope-handoff.md`. The next gate is slice 10
+   architecture. Export and test-restore the real ledger before any migration
+   work.
 2. No tracked validation remains.

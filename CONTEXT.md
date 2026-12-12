@@ -45,17 +45,44 @@ _Avoid_: Payment, move, debit-to-credit
 
 **Category**:
 The reason money moved, attached to expenses and income. Flat, user-managed,
-one per entry. Transfers have none.
+one per entry. Every category has exactly one side. Transfers have none.
 _Avoid_: Tag, label, bucket
 
+**Category side**:
+Whether a category belongs to expenses, income, or both. The category form
+labels the three choices **Expenses**, **Income**, and **Both**.
+_Avoid_: Kind, type, group
+
+**Expense category**:
+A category offered only when logging expenses.
+_Avoid_: Spend category, purchase category
+
+**Income category**:
+A category offered only when logging income.
+_Avoid_: Earning category, deposit category
+
+**Both category**:
+A category offered for both expenses and income.
+_Avoid_: Shared category, mixed category
+
+**Suggested category**:
+A starter category the app can add for expenses or income. Suggested categories
+are offered, never imposed on an existing ledger.
+_Avoid_: Default category, built-in category, system category
+
+**Recent category**:
+A category used recently for a side, offered first in that side's picker.
+Recent is per side and based on use, not on a fixed list.
+_Avoid_: Favourite category, frequent category, pinned category
+
 **Active category**:
-A category offered when logging an expense or income. The default state of a
-category.
+A category offered when logging a new entry on its side or sides. The default
+state of a category.
 _Avoid_: Enabled category, visible category
 
 **Archived category**:
-A category retired from the choices for new expenses and income but still
-attached to history. Archived categories are never deleted.
+A category retired from the choices for new entries on its side or sides but
+still attached to history. Archived categories are never deleted.
 _Avoid_: Disabled category, hidden category, deleted category
 
 **Balance**:

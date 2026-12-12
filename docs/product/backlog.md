@@ -19,7 +19,7 @@ The app replaces the spreadsheet that gets abandoned in week three.
 | 7 | Record income | Record money coming in, categorized, and see or correct it without inflating spending. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 6 | Track account balances | Enter opening balances and see what each account holds or owes. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 9 | Faster entry and a menu | Start an expense from any screen in two or three taps; reach every screen from one menu; the app remembers the last category used for expenses and for income. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
-| 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Next — not yet scoped |
+| 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each and a recent-first picker with an All categories list, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Next — scoped 2026-12-12 |
 
 ## Why this order
 
@@ -216,6 +216,21 @@ The app replaces the spreadsheet that gets abandoned in week three.
   previous-only rows showed zero and were disabled. The 390px and 320px
   layouts had no horizontal page scroll. No tracked validation remains. Full
   evidence: `docs/agents/slice-05-real-data-check-handoff.md`.
+- **The 2026-12-12 slice-10 scope gate kept slice 10 next and scoped it.**
+  No reordering. The ledger is complete and live, slice 9 is released, and the
+  remaining user-facing gap is the shared category list: adding Salary still
+  puts it in the expense picker, and adding expense categories still pollutes
+  income. The real ledger already has income entries filed under a category
+  that expenses also use, so the inference path is not hypothetical. The slice
+  also takes the picker scaling slice 9 deferred — up to five recent categories
+  per side plus All categories — because the starter list grows here. Existing
+  categories migrate by use, except unused original starters, which stay on the
+  expense side instead of appearing in income; no entry is rewritten, and
+  category ids and names stay. The backup format moves forward: old backups
+  restore with inferred sides, and an older app refuses a new backup with its
+  existing newer-version message. Scope:
+  `docs/product/slices/slice-10-scope.md`. Next gate: slice 10 architecture,
+  with a fresh backup and a test restore before migration work.
 
 ## Out of scope
 
