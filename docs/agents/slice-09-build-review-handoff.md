@@ -17,7 +17,7 @@ Branch `slice-09`, cut from `master` at the slice gate commit `d1878fc`.
 | `6b9ae5f` | ticket 3: app shell and persistent action bar |
 | `1e9ae20` | test: raise async query ceiling for parallel live-query tests |
 | `239f07e` | ticket 4: collapsible menu |
-| ticket 5 | slice acceptance tests, docs reconciliation, this handoff |
+| `3f43c3f` | ticket 5: slice acceptance tests, docs reconciliation, this handoff |
 
 ## Tests
 
@@ -104,10 +104,36 @@ service-worker pass. Steps and observed results:
 
 ## Review
 
-Phase 2 review pending. Fresh reviewers on a different model will receive
-`git diff master...HEAD`, `docs/standards.md`, the slice spec, architecture,
-tickets, and the slice 8 close-out. Findings and resolutions will be recorded
-here before close-out.
+Fresh reviewers ran on `deepseek-ai/DeepSeek-V4-Pro` (the build model was
+`deepseek-ai/DeepSeek-V4.1-Flash-1017`), with only `git diff master...HEAD`,
+`docs/standards.md`, the slice spec, the slice architecture, the tickets, and
+the slice 8 close-out. Neither received the build transcript.
+
+- **Axis A — standards:** approved, zero findings. Every applicable section
+  of `docs/standards.md`, including all `pj-*` rules, the Fowler smells, the
+  test/domain/design prose conventions, and the OMP `ts-*` corpus was checked.
+- **Axis B — spec and acceptance:** approved, zero findings. Every ticket
+  acceptance criterion, every cited spec section, the §9 test-coverage map,
+  the copy strings, the schema/backup invariants, the write boundaries, the
+  bar visibility matrix, and the menu close/focus/history behavior were
+  checked against the diff.
+
+No review-fixes commit was needed for a code defect. This handoff update is
+the review record.
+
+### Spec inconsistency escalated, not guessed
+
+The architecture's route table lists `accounts` as a bar route, and Spec §8
+says “No accounts → bar Add expense opens the add screen's AccountsNeeded
+gate.” The existing first-run gate returns before the route switch and
+redirects every non-`accounts`/`backup` route to `accounts` when there are
+zero accounts, so `AccountsNeeded` is unreachable in that state. The build
+keeps the gate outside `AppShell`, preserving ticket 3's “first-run gate and
+restore flow are unchanged” criterion; the bar appears on the normal accounts
+screen once an account exists. Making the bar work on the gate would require
+changing the first-run redirect, which no ticket authorizes. Close-out should
+either correct the architecture/spec wording or authorize that behavior
+change.
 
 ## Not verified
 
@@ -116,3 +142,5 @@ here before close-out.
 - A physical phone install; the viewport checks used headless WebKit.
 - The real save-file picker; the backup round-trip was exercised through the
   ledger seam and existing Backup screen tests.
+- The first-run accounts gate with the bar; see the escalated spec
+  inconsistency above.
