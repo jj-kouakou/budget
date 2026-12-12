@@ -133,8 +133,9 @@ and income categories.** Nothing learned in slice 9 reorders it:
 - Slice 10 will change the backup file format. Export a fresh backup of the
   real ledger and restore it into a local copy before any migration work; keep
   existing category ids and history labels stable.
-- Slice 5's real-data last-month comparison is now due (December 2026). Run it
-  before adding more reporting; it does not reorder the slice list.
+- Slice 5's real-data last-month comparison was completed on 2026-12-12 and
+  passes; see `docs/agents/slice-05-real-data-check-handoff.md`. It does not
+  reorder the slice list.
 
 Slice 9 is released. Slice 10 can start.
 
@@ -173,6 +174,6 @@ Still not verified:
 
 ## Next
 
-1. Run slice 5's real-data last-month comparison.
-2. Scope slice 10 — separate expense and income categories — in a fresh
+1. Scope slice 10 — separate expense and income categories — in a fresh
    session. Export and test-restore the real ledger before any migration work.
+2. No tracked validation remains.

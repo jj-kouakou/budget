@@ -183,8 +183,8 @@ The app replaces the spreadsheet that gets abandoned in week three.
 - **Release verified 2026-12-12:** slices 6, 7, and 8 are merged, pushed, and
   deployed. `master` equals `origin/master` at `948560a`, and the live bundle
   matches local `dist/`. The statuses above and the stale release note above
-  are corrected; the remaining validation is slice 5's real-data last-month
-  comparison, which can now run because a complete prior month exists.
+  are corrected; the remaining validation at that point was slice 5's
+  real-data last-month comparison, which has since been completed.
 - **The 2026-12-12 slice 9 close-out marked slice 9 done; slice 10 (separate
   expense and income categories) is still the right next slice.** No
   reordering. Slice 9 changed no stored data: the two remembered categories
@@ -199,15 +199,23 @@ The app replaces the spreadsheet that gets abandoned in week three.
   file format, so export a fresh backup of the real ledger and restore it into
   a local copy before any migration work; and it must keep existing category
   ids and history labels stable. Slice 9 is released; slice 10 can start.
-  Slice 5's real-data last-month comparison is now due (December 2026) and
-  should be run before adding more reporting; it does not reorder the slice
-  list.
+  Slice 5's real-data last-month comparison was completed on 2026-12-12 and
+  passes; see `docs/agents/slice-05-real-data-check-handoff.md`. It does not
+  reorder the slice list.
 - **Slice 9 release verified 2026-12-12:** `slice-09` was merged into `master`
   at `577c57c` with `--no-ff`, pushed, and deployed by GitHub Actions run
   `49012072689` (build and deploy green). The live site returns `200` and
   serves `assets/index-DID13wCo.js`, the same bundle as the local production
   build; the bundle contains the menu and quick-add code. The release step is
   done.
+- **Slice 5 real-data comparison passed 2026-12-12:** the real ledger backup
+  (4 accounts, 9 categories, 111 entries across November and December 2026)
+  was restored into a throwaway profile. December's total and all eight
+  comparison rows matched an independent sum of the backup's expenses;
+  November showed its own total and the previous-empty note for October;
+  previous-only rows showed zero and were disabled. The 390px and 320px
+  layouts had no horizontal page scroll. No tracked validation remains. Full
+  evidence: `docs/agents/slice-05-real-data-check-handoff.md`.
 
 ## Out of scope
 
