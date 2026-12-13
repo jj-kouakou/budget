@@ -1,7 +1,7 @@
 # Slice 10 Program Design Spec — Separate expense and income categories
 
 - **Gate:** Slice Program Design (workflow step 5).
-- **Status:** built and reviewed 2026-12-12; release pending.
+- **Status:** built, reviewed, and closed 2026-12-13; release pending.
 - **Sources:** `docs/product/slices/slice-10-scope.md`,
   `docs/architecture/slices/slice-10-architecture.md`,
   `docs/architecture/north-star.md`, `CONTEXT.md`, and the current `src/`
@@ -991,7 +991,8 @@ adds a side, or renames without changing the side, never warns.
   > expenses.
 
   For income, replace `expense entries` with `income entries` and `expenses`
-  with `income`. Singular: `1 expense entry`.
+  with `income`. Singular uses `1 expense entry` and `It keeps its category
+  and stays…`.
 - Buttons: **Cancel** (focused, ref `warningCancelRef`) and **Save anyway**.
 - Cancel: `setWarning(null)`, focus `editSaveRef.current`; the edit draft is
   unchanged.
@@ -1836,6 +1837,12 @@ fresh backup and restore it into a test copy before the migration work.
     entries and the home report matches the old totals.
 18. Open the app offline and repeat steps 2, 3, 10, and 11.
 
+The build session's evidence and limits are recorded in
+`docs/agents/slice-10-build-handoff.md`. It checked fresh install, both
+pickers, group add, the side-change warning, and 320px in Chromium. It did not
+run a real screen reader, 1440×900, the installed offline pass, or a genuine
+pre-change v1 restore; those remain release-time checks.
+
 ## 10. Invariants
 
 - After `initialize()`, every category has a valid `side`; no UI or ledger
@@ -1889,7 +1896,7 @@ fresh backup and restore it into a test copy before the migration work.
 | Where does the selected-but-not-recent chip go? | Above the Recent group, with no extra heading; no duplicate when it is already recent. |
 | When is All categories shown? | When at least one available category is not already shown; once expanded, it stays rendered so it can close. |
 | How does focus move in the picker? | Open → selected option or first option; Escape → trigger; select → new chip; no focus trap; no outside-click close. |
-| How are sides announced? | Chips use visually hidden `, {Side} category`; options use an exact `aria-label` and a visible side label. |
+| How are sides announced? | Chips use an exact `aria-label` plus visually hidden `, {Side} category`; options use an exact `aria-label` and a visible side label. |
 | What is the Categories screen state model? | §6.1: separate add/edit/warning/archive/suggested state; warning computed from `categoryUsage` and `removedUsedSide`. |
 | Does the row action stay “Rename” or become “Edit”? | Stays **Rename**; the expanded form now includes the side, and the scope says renaming works as it does now. |
 | When does the side-change warning appear? | Only when the new side stops offering a side that has entries; at most one kind is removed; cancel keeps the draft; confirm writes. |

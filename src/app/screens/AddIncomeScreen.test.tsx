@@ -124,7 +124,12 @@ describe('AddIncomeScreen', () => {
 
     await renderForm();
 
-    pressedButton(accountWithTypeLabel('Checking', 'checking'));
+    const accounts = await ledger.listAccounts();
+    const first = accounts[0];
+    if (!first) {
+      throw new Error('expected an account');
+    }
+    pressedButton(accountWithTypeLabel(first.name, first.type));
   });
 
   it('saves one income, navigates to the list, and leaves lastAccountId', async () => {

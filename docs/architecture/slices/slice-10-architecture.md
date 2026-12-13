@@ -6,7 +6,7 @@ ledgers classify their categories from use, a suggested set is offered
 additively, and the picker shows up to five recent categories per side before
 **All categories**.
 
-**Status:** architecture decided 2026-12-12; built and reviewed 2026-12-12; release pending.
+**Status:** architecture decided 2026-12-12; built and reviewed 2026-12-12; closed out 2026-12-13; release pending.
 
 Extends `docs/architecture/north-star.md`,
 `docs/architecture/slices/slice-01-architecture.md`,
@@ -839,9 +839,10 @@ remembered id.
 | Screens | Categories groups and side control; warning confirm/cancel; suggested action visibility and status; add/income picker filtering; recent row and All categories; correction keeps the stored category; side announcements and focus |
 | Backup flow | export v2, restore it; restore a real pre-change v1 file into a test copy; old-app refusal is covered by the existing version test |
 
-No test runs against the live ledger. The open item from the scope gate
-stands: take a fresh backup and restore it into a test copy before the
-migration work.
+No test runs against the live ledger. The scope gate's pre-build check — take
+a fresh backup and restore it into a test copy before the migration reaches
+the real ledger — was not run in the build session; it remains a release-time
+check. See `docs/agents/slice-10-build-handoff.md`.
 
 ## Decision log
 

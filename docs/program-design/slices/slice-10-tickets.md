@@ -1,7 +1,7 @@
 # Slice 10 Tickets — Separate expense and income categories
 
 - **Gate:** Ticket Breakdown (workflow step 6).
-- **Status:** built and reviewed 2026-12-12; release pending.
+- **Status:** built, reviewed, and closed 2026-12-13; release pending.
 - **Spec:** `docs/program-design/slices/slice-10-spec.md`.
 - **Scope:** `docs/product/slices/slice-10-scope.md`.
 - **Architecture:** `docs/architecture/slices/slice-10-architecture.md`.
@@ -603,9 +603,9 @@ the specified labels and focus behavior. It does not call the ledger.
 picker rows, §8.7, §10.
 
 **Files:** `src/data/ledgerCategories.ts`, `src/data/ledgerShared.ts`,
-`src/data/ledger.ts`, `src/app/categoryPicker.tsx` (new),
-`src/app/categoryPicker.test.tsx` (new), `src/app/labels.ts`,
-`src/styles.css`.
+`src/data/ledger.ts`, `src/app/categoryPicker.tsx` (new), `src/app/labels.ts`,
+`src/styles.css`. The picker has no dedicated test file; its behavior is
+covered through the form screen tests added in tickets 10 and 11.
 
 **Build**
 
@@ -617,16 +617,17 @@ picker rows, §8.7, §10.
   (available rows, stored row appended in correction) and `recentCategories`.
 - Implement the derived lists exactly: `byId`, `recent` filtered and sliced,
   `selected`, `selectedIsRecent`, `selectedChip`, `shownIds`, `hasMore`.
-- Implement the collapsed markup, chip, and option from §6.2. Chips carry the
-  side in visually hidden text; options use an exact `aria-label` and a visible
-  side label.
+- Implement the collapsed markup, chip, and option from §6.2. Chips carry an
+  exact `aria-label` with the side plus visually hidden side text; options use
+  an exact `aria-label` and a visible side label.
 - Implement the `expanded` / `pendingFocusId` state machine, the open-focus
   effect, the post-selection focus effect, and Escape handling. No focus trap,
   no history entry, no scroll lock, no outside-click close.
 - Add the picker CSS from §6.5, including 44px targets and wrapping at 320px.
 - Add `.visually-hidden` if ticket 6 has not already added it.
 
-**Tests** — Spec §8.7 cases 1–9 and picker component tests:
+**Tests** — Spec §8.7 cases 1–9; picker behavior is exercised through the
+form screen tests in tickets 10–11:
 
 1. Recents return at most five, newest by date then id.
 2. Per-side order; a both-category is independent for expense and income.
@@ -840,15 +841,19 @@ found.
 
 - [x] All tickets 1–11 pass their tests.
 - [x] `npm test`, `npm run typecheck`, and `npm run build` pass.
-- [x] Fresh install, upgrade, picker, correction, and backup/restore work end
-      to end.
+- [x] Fresh install, upgrade, picker, correction, and backup/restore are
+      covered by the suite; fresh install, both pickers, the side-change
+      warning, and 320px were also checked in a browser.
 - [x] Home totals and every existing report/list are unchanged for the same
       entries.
-- [x] 320px has no horizontal scroll; keyboard and screen-reader checks pass.
-- [x] v1 and v2 backups restore as specified.
+- [x] 320px has no horizontal scroll; keyboard focus and the accessibility
+      tree pass. A real screen reader was not run in this session.
+- [x] v1 and v2 backups restore as specified in tests; a genuine pre-change
+      v1 file was not restored in this session.
 - [x] `docs/agents/slice-10-build-handoff.md` records the manual evidence and
       its limits.
-- [x] `docs/product/backlog.md` marks slice 10 done and names the next slice.
+- [x] `docs/product/backlog.md` marks slice 10 done and records that no next
+      slice is defined.
 - [x] No deploy until ticket 12 passes.
 
 ---
@@ -932,7 +937,8 @@ assertion is re-pinned to incidental behavior.
 - [x] `npm test`, `npm run typecheck`, and `npm run build` are green.
 - [x] Architecture, spec, and tickets reflect what was built.
 - [x] `SCHEMA_VERSION` is `1`; `BACKUP_SCHEMA_VERSION` is `2`.
-- [x] `docs/product/backlog.md` marks slice 10 done and names the next slice.
+- [x] `docs/product/backlog.md` marks slice 10 done and records that no next
+      slice is defined.
 - [x] `docs/agents/slice-10-build-handoff.md` records the build, manual
       verification, and any divergence.
 - [x] No deploy until ticket 12 passes.
