@@ -23,6 +23,10 @@ export function entryFieldErrors(
       return { category: 'That category no longer exists. Choose another.' };
     case 'archived-category':
       return { category: 'That category is archived. Choose another.' };
+    case 'category-side-mismatch':
+      return {
+        category: 'That category is not available for this entry. Choose another.',
+      };
     case 'unknown-to-account':
       return { toAccount: 'That account no longer exists. Choose another.' };
     case 'same-transfer-account':

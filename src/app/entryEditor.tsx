@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { Account, Category, Entry, Settings } from '../domain/types';
+import type {
+  Account,
+  CategorizedEntryKind,
+  Category,
+  Entry,
+  Settings,
+} from '../domain/types';
+import { sideOffers } from '../domain/categories';
 import { isValidLocalDate, todayLocalDate } from '../domain/calendar';
 import {
   formatAmount,
@@ -54,7 +61,11 @@ function rememberedCategoryId(
     return null;
   }
   const category = categories.find((candidate) => candidate.id === remembered);
-  return category !== undefined && !category.archived ? remembered : null;
+  return category !== undefined &&
+    !category.archived &&
+    sideOffers(category.side, kind)
+    ? remembered
+    : null;
 }
 
 function removeLabelFor(kind: EditableEntryKind): string {
@@ -170,8 +181,8 @@ function CategoriesEmpty({ kind }: { kind: EditableEntryKind }) {
       <h1>{titleFor(kind, 'add')}</h1>
       <p>
         {kind === 'expense'
-          ? 'There is no category to file this expense under. Add or unarchive one in Categories.'
-          : 'There is no category to file income under. Add or unarchive one in Categories.'}
+          ? "There is no category available for expenses. Add an expense category, or change a category's side, in Categories."
+          : "There is no category available for income. Add an income category, or change a category's side, in Categories."}
       </p>
       <button
         type="button"
@@ -203,11 +214,19 @@ export function EntryEditor({
   );
   const accounts = useLiveQuery(() => ledger.listAccounts(), [ledger]);
   const categories = useLiveQuery(() => ledger.listCategories(), [ledger]);
+  const recentCategories = useLiveQuery(
+    () =>
+      kind === 'transfer'
+        ? Promise.resolve([] as Category[])
+        : ledger.listRecentCategories(kind),
+    [ledger, kind],
+  );
   const settings = useLiveQuery(() => ledger.getSettings(), [ledger]);
 
   if (
     accounts === undefined ||
     categories === undefined ||
+    recentCategories === undefined ||
     settings === undefined ||
     (mode === 'edit' && loadedEntry === undefined)
   ) {
@@ -228,9 +247,14 @@ export function EntryEditor({
     if (kind === 'transfer' && accounts.length < 2) {
       return <AccountsNeeded kind={kind} />;
     }
+    const categorizedKind: CategorizedEntryKind | null =
+      kind === 'transfer' ? null : kind;
     if (
-      kind !== 'transfer' &&
-      categories.every((category) => category.archived)
+      categorizedKind !== null &&
+      !categories.some(
+        (category) =>
+          !category.archived && sideOffers(category.side, categorizedKind),
+      )
     ) {
       return <CategoriesEmpty kind={kind} />;
     }
@@ -245,6 +269,7 @@ export function EntryEditor({
       entry={entry}
       accounts={accounts}
       categories={categories}
+      recentCategories={recentCategories}
       settings={settings}
       onSaved={onSaved}
       onRemoved={onRemoved}
@@ -261,6 +286,7 @@ function EntryEditorForm({
   entry,
   accounts,
   categories,
+  recentCategories,
   settings,
   onSaved,
   onRemoved,
@@ -273,6 +299,7 @@ function EntryEditorForm({
   entry: Entry | null;
   accounts: Account[];
   categories: Category[];
+  recentCategories: Category[];
   settings: Settings;
   onSaved: (entry: Entry) => void;
   onRemoved?: (entry: Entry) => void | Promise<void>;
@@ -284,11 +311,26 @@ function EntryEditorForm({
     categories.some((category) => category.id === entry.categoryId)
       ? entry.categoryId
       : null;
-  const categoryOptions = categories.filter(
-    (category) =>
-      !category.archived ||
-      (mode === 'edit' && category.id === entry?.categoryId),
-  );
+  const categorizedKind: CategorizedEntryKind | null =
+    kind === 'transfer' ? null : kind;
+  const available =
+    categorizedKind === null
+      ? []
+      : categories.filter(
+          (category) =>
+            !category.archived &&
+            sideOffers(category.side, categorizedKind),
+        );
+  const storedCategory =
+    entry?.categoryId === undefined
+      ? undefined
+      : categories.find((category) => category.id === entry.categoryId);
+  const pickerCategories =
+    mode === 'edit' &&
+    storedCategory !== undefined &&
+    !available.some((category) => category.id === storedCategory.id)
+      ? [...available, storedCategory]
+      : available;
   const storedAccountId =
     entry !== null &&
     accounts.some((account) => account.id === entry.accountId)
@@ -535,7 +577,7 @@ function EntryEditorForm({
   }
 
   const categorizedPrefix: 'expense' | 'entry' | 'income' =
-    kind === 'expense' ? (mode === 'add' ? 'expense' : 'entry') : 'income';
+    mode === 'edit' ? 'entry' : kind === 'expense' ? 'expense' : 'income';
   const transferPrefix: 'transfer-add' | 'transfer-edit' =
     mode === 'add' ? 'transfer-add' : 'transfer-edit';
 
@@ -569,7 +611,7 @@ function EntryEditorForm({
     <section>
       <h1>{titleFor(kind, mode)}</h1>
       <form onSubmit={submit}>
-        {kind === 'transfer' ? (
+        {categorizedKind === null ? (
           <TransferFields
             idPrefix={transferPrefix}
             amountText={amountText}
@@ -588,6 +630,7 @@ function EntryEditorForm({
         ) : (
           <CategorizedEntryFields
             idPrefix={categorizedPrefix}
+            kind={categorizedKind}
             amountText={amountText}
             onAmountChange={setAmountText}
             categoryId={categoryId}
@@ -597,8 +640,8 @@ function EntryEditorForm({
             date={date}
             onDateChange={setDate}
             accounts={accounts}
-            categories={categoryOptions}
-            archivedCategoryId={entry?.categoryId}
+            categories={pickerCategories}
+            recentCategories={recentCategories}
             autoFocusAmount={mode === 'add'}
             errors={errors}
             onClearError={clearError}

@@ -19,7 +19,7 @@ The app replaces the spreadsheet that gets abandoned in week three.
 | 7 | Record income | Record money coming in, categorized, and see or correct it without inflating spending. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 6 | Track account balances | Enter opening balances and see what each account holds or owes. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 9 | Faster entry and a menu | Start an expense from any screen in two or three taps; reach every screen from one menu; the app remembers the last category used for expenses and for income. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
-| 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each and a recent-first picker with an All categories list, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | In progress — scoped 2026-12-12 |
+| 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each and a recent-first picker with an All categories list, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Done — built, reviewed, and closed 2026-12-13; release pending |
 
 ## Why this order
 
@@ -232,6 +232,28 @@ The app replaces the spreadsheet that gets abandoned in week three.
   existing newer-version message. Scope:
   `docs/product/slices/slice-10-scope.md`. Next gate: slice 10 architecture,
   with a fresh backup and a test restore before migration work.
+- **The 2026-12-12 slice-10 build and review marked slice 10 done; no next
+  slice is defined in this backlog.** The shared category list is now split by
+  side, existing ledgers classify their categories from entry history, and the
+  backup format moved to v2 with a v1 migration. No entry, name, archive flag,
+  total, or report changed. `SCHEMA_VERSION` stays `1`;
+  `BACKUP_SCHEMA_VERSION` is `2`, so a backup made after this change is refused
+  by an older app with its existing newer-version message. The next action is
+  release, not another slice: merge, deploy, and verify the live bundle holds
+  the side migration and the v2 backup before taking a new backup of the real
+  ledger. The pre-build backup/restore check was not run against the live
+  ledger in this session; it remains a release-time step.
+- **The 2026-12-13 slice-10 close-out confirmed the definition of done; the
+  backlog has no next slice to pull.** All twelve tickets pass (23 test files,
+  886 tests), typecheck and build are clean, the review findings are resolved,
+  and the architecture, spec, and tickets match the built state. The shared
+  category list is split by side; existing ledgers classify from history; the
+  backup format is v2 with a v1 migration. No entry, name, archive flag,
+  total, or report changed. `SCHEMA_VERSION` stays `1`;
+  `BACKUP_SCHEMA_VERSION` is `2`. Nothing learned this slice adds or reorders
+  backlog work: the next action is release, not another slice. The release
+  still needs the real-ledger backup/restore check recorded in the build
+  handoff.
 
 ## Out of scope
 

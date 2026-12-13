@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { formatAmount, formatAmountInput } from '../../domain/money';
@@ -24,7 +24,7 @@ beforeEach(async () => {
   savings = await ledger.addAccount({ name: 'Savings', type: 'savings' });
   entry = await ledger.addIncome({
     amountMinor: 240000,
-    categoryId: 'cat_other',
+    categoryId: 'cat_income_other',
     accountId: checking.id,
     date: '2026-11-02',
   });
@@ -43,6 +43,19 @@ function money(amountMinor: number): string {
   return formatAmount(amountMinor, 'CAD', 2);
 }
 
+async function selectCategory(
+  name: string,
+  user = userEvent.setup(),
+) {
+  await user.click(screen.getByRole('button', { name: 'All categories' }));
+  await user.click(
+    within(screen.getByRole('group', { name: 'All categories' })).getByRole(
+      'button',
+      { name: `${name}, Income category` },
+    ),
+  );
+}
+
 describe('IncomeEditorScreen', () => {
   it('seeds the form from the stored income', async () => {
     await renderEditor();
@@ -52,7 +65,9 @@ describe('IncomeEditorScreen', () => {
     );
     expect(screen.getByLabelText('Date')).toHaveValue('2026-11-02');
     expect(
-      screen.getByRole('button', { name: 'Other' }),
+      screen.getByRole('button', {
+        name: 'Other income, Income category',
+      }),
     ).toHaveAttribute('aria-pressed', 'true');
     expect(
       screen.getByRole('button', {
@@ -81,7 +96,7 @@ describe('IncomeEditorScreen', () => {
     const user = userEvent.setup();
     await renderEditor();
 
-    await user.click(screen.getByRole('button', { name: 'Groceries' }));
+    await selectCategory('Salary', user);
     await user.click(
       screen.getByRole('button', {
         name: accountWithTypeLabel('Savings', 'savings'),
@@ -94,7 +109,7 @@ describe('IncomeEditorScreen', () => {
 
     await waitFor(async () => {
       expect(await db.entries.get(entry.id)).toMatchObject({
-        categoryId: 'cat_groceries',
+        categoryId: 'cat_income_salary',
         accountId: savings.id,
         date: '2027-01-01',
       });
@@ -168,7 +183,7 @@ describe('IncomeEditorScreen', () => {
   });
 
   it('requires a replacement for a missing stored category', async () => {
-    await db.categories.delete('cat_other');
+    await db.categories.delete('cat_income_other');
     const user = userEvent.setup();
     await renderEditor();
 
@@ -178,15 +193,15 @@ describe('IncomeEditorScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await db.entries.get(entry.id)).toEqual(entry);
 
-    await user.click(screen.getByRole('button', { name: 'Groceries' }));
+    await selectCategory('Salary', user);
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(async () => {
       expect((await db.entries.get(entry.id))?.categoryId).toBe(
-        'cat_groceries',
+        'cat_income_salary',
       );
     });
-    expect((await ledger.listIncome())[0]?.categoryName).toBe('Groceries');
+    expect((await ledger.listIncome())[0]?.categoryName).toBe('Salary');
   });
 
   it('requires a replacement for a missing stored account', async () => {
@@ -213,12 +228,12 @@ describe('IncomeEditorScreen', () => {
   });
 
   it('keeps an archived stored category selectable', async () => {
-    await ledger.setCategoryArchived('cat_other', true);
+    await ledger.setCategoryArchived('cat_income_other', true);
     const user = userEvent.setup();
     await renderEditor();
 
     const archived = screen.getByRole('button', {
-      name: 'Other (archived)',
+      name: 'Other income (archived), Income category',
     });
     expect(archived).toHaveAttribute('aria-pressed', 'true');
 
@@ -229,22 +244,22 @@ describe('IncomeEditorScreen', () => {
     await waitFor(async () => {
       expect(await db.entries.get(entry.id)).toMatchObject({
         amountMinor: 9900,
-        categoryId: 'cat_other',
+        categoryId: 'cat_income_other',
       });
     });
   });
 
   it('switches from an archived stored category to an active one', async () => {
-    await ledger.setCategoryArchived('cat_other', true);
+    await ledger.setCategoryArchived('cat_income_other', true);
     const user = userEvent.setup();
     await renderEditor();
 
-    await user.click(screen.getByRole('button', { name: 'Groceries' }));
+    await selectCategory('Salary', user);
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(async () => {
       expect((await db.entries.get(entry.id))?.categoryId).toBe(
-        'cat_groceries',
+        'cat_income_salary',
       );
     });
   });
@@ -257,7 +272,7 @@ describe('IncomeEditorScreen', () => {
 
     const group = screen.getByRole('group', { name: 'Confirm removal' });
     expect(group).toHaveTextContent(
-      `Remove ${money(240000)} on 2026-11-02 for Other in ${accountWithTypeLabel('Checking', 'checking')}? This cannot be undone.`,
+      `Remove ${money(240000)} on 2026-11-02 for Other income in ${accountWithTypeLabel('Checking', 'checking')}? This cannot be undone.`,
     );
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
 

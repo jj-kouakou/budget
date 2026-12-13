@@ -84,7 +84,7 @@ export function createEntriesApi(db: BudgetDatabase) {
           await requireEntryFields(
             db,
             { kind: 'expense', ...input },
-            { allowArchivedCategoryId: existing.categoryId },
+            { allowStoredCategoryId: existing.categoryId },
           );
 
           const updated = await db.entries.update(id, {
@@ -374,7 +374,7 @@ export function createEntriesApi(db: BudgetDatabase) {
           await requireEntryFields(
             db,
             { kind: 'income', ...input },
-            { allowArchivedCategoryId: existing.categoryId },
+            { allowStoredCategoryId: existing.categoryId },
           );
 
           const updated = await db.entries.update(id, {

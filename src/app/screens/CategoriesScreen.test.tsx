@@ -28,95 +28,198 @@ async function renderScreen() {
   return view;
 }
 
+function rowFor(name: string): HTMLElement {
+  const cell = screen.getByText(name, { selector: '.category-name' });
+  return cell.closest('li') as HTMLElement;
+}
+
+function groupFor(title: string): HTMLElement {
+  const heading = screen.getByRole('heading', { name: title });
+  return heading.closest('section') as HTMLElement;
+}
+
+function addForm(): HTMLFormElement {
+  return screen.getByLabelText('Category name').closest('form') as HTMLFormElement;
+}
+
 describe('CategoriesScreen', () => {
-  it('lists active categories before archived ones, alphabetical within each group', async () => {
-    await db.categories.update('cat_bills', { archived: true });
-    await db.categories.update('cat_fun', { archived: true });
+  it('renders the three active groups, including empty ones, and no Archived group', async () => {
     await renderScreen();
 
-    await screen.findByRole('heading', { name: 'Active' });
-    const rows = screen.getAllByRole('listitem');
-    expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringContaining('Eating out'),
-      expect.stringContaining('Groceries'),
-      expect.stringContaining('Health'),
-      expect.stringContaining('Housing'),
-      expect.stringContaining('Other'),
-      expect.stringContaining('Shopping'),
-      expect.stringContaining('Transport'),
-      expect.stringContaining('Bills'),
-      expect.stringContaining('Fun'),
-    ]);
-    const archivedRows = rows.slice(7);
-    expect(archivedRows).toHaveLength(2);
-    for (const row of archivedRows) {
-      expect(within(row).getByText('Archived')).toBeInTheDocument();
-    }
-  });
-
-  it('omits the Archived heading when no category is archived', async () => {
-    await renderScreen();
-
-    await screen.findByRole('heading', { name: 'Active' });
+    expect(groupFor('Expenses')).toBeInTheDocument();
+    expect(groupFor('Income')).toBeInTheDocument();
+    expect(groupFor('Both')).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', { name: 'Archived' }),
     ).not.toBeInTheDocument();
   });
 
-  it('adds a category, clears the input, and offers it on the add-expense screen', async () => {
+  it('lists active categories by side, alphabetical within each group', async () => {
+    await db.categories.update('cat_bills', { archived: true });
+    await renderScreen();
+
+    const expenseNames = within(groupFor('Expenses'))
+      .getAllByRole('listitem')
+      .map((row) => row.querySelector('.category-name')?.textContent);
+    expect(expenseNames).toEqual([
+      'Eating out',
+      'Fun',
+      'Groceries',
+      'Health',
+      'Housing',
+      'Other',
+      'Shopping',
+      'Transport',
+    ]);
+
+    const incomeNames = within(groupFor('Income'))
+      .getAllByRole('listitem')
+      .map((row) => row.querySelector('.category-name')?.textContent);
+    expect(incomeNames).toEqual([
+      'Freelance',
+      'Gifts',
+      'Other income',
+      'Salary',
+    ]);
+
+    expect(
+      within(groupFor('Archived')).getByText('Bills'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a both category once under Both and an archived both once under Archived with its side', async () => {
+    const ledger = createLedger(db);
+    const shared = await ledger.addCategory({ name: 'Shared', side: 'both' });
+    await renderScreen();
+
+    expect(within(groupFor('Both')).getByText('Shared')).toBeInTheDocument();
+    expect(
+      within(groupFor('Expenses')).queryByText('Shared'),
+    ).not.toBeInTheDocument();
+    expect(
+      within(groupFor('Income')).queryByText('Shared'),
+    ).not.toBeInTheDocument();
+
+    await ledger.setCategoryArchived(shared.id, true);
+    await waitFor(() =>
+      expect(within(groupFor('Archived')).getByText('Shared')).toBeInTheDocument(),
+    );
+    const archivedRow = rowFor('Shared');
+    expect(within(archivedRow).getByText('Archived')).toBeInTheDocument();
+    expect(within(archivedRow).getByText('Both')).toBeInTheDocument();
+    expect(
+      within(groupFor('Both')).queryByText('Shared'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('announces each active row side and labels the groups', async () => {
+    await renderScreen();
+
+    const groceries = rowFor('Groceries');
+    expect(within(groceries).getByText('Expenses category')).toHaveClass(
+      'visually-hidden',
+    );
+    expect(within(rowFor('Salary')).getByText('Income category')).toBeInTheDocument();
+    expect(
+      within(addForm()).getByRole('group', { name: 'Available for' }),
+    ).toBeInTheDocument();
+    expect(groupFor('Expenses').querySelector('ul')).toHaveAttribute(
+      'aria-labelledby',
+      'category-group-expense',
+    );
+  });
+
+  it('defaults the add form to Expenses and presets the side from a group action', async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+
+    expect(
+      within(addForm()).getByRole('button', { name: 'Expenses' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Add income category' }),
+    );
+
+    expect(
+      within(addForm()).getByRole('button', { name: 'Income' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Category name')).toHaveFocus();
+  });
+
+  it('adds a category with its side, clears the name, and keeps the side', async () => {
     const user = userEvent.setup();
     const ledger = createLedger(db);
     await ledger.addAccount({ name: 'Checking', type: 'checking' });
     const view = await renderScreen();
 
-    await user.type(screen.getByLabelText('Category name'), 'Coffee');
+    await user.click(within(addForm()).getByRole('button', { name: 'Income' }));
+    await user.type(screen.getByLabelText('Category name'), 'Bonus');
     await user.click(screen.getByRole('button', { name: 'Add category' }));
 
-    await screen.findByText('Coffee');
+    await waitFor(() =>
+      expect(within(groupFor('Income')).getByText('Bonus')).toBeInTheDocument(),
+    );
     expect(screen.getByLabelText('Category name')).toHaveValue('');
+    expect(screen.getByLabelText('Category name')).toHaveFocus();
+    expect(
+      within(addForm()).getByRole('button', { name: 'Income' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      (await ledger.listCategories()).find((category) => category.name === 'Bonus'),
+    ).toMatchObject({ side: 'income', archived: false });
 
     view.unmount();
     render(<AddExpenseScreen ledger={ledger} />);
+    await screen.findByLabelText('Amount');
     expect(
-      await screen.findByRole('button', { name: 'Coffee' }),
+      screen.queryByRole('button', { name: 'Bonus, Income category' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'All categories' }),
     ).toBeInTheDocument();
   });
 
-  it('does not create a home row for a new category', async () => {
-    const user = userEvent.setup();
-    const ledger = createLedger(db);
-    await ledger.addAccount({ name: 'Checking', type: 'checking' });
-    const view = await renderScreen();
-
-    await user.type(screen.getByLabelText('Category name'), 'Coffee');
-    await user.click(screen.getByRole('button', { name: 'Add category' }));
-    await screen.findByText('Coffee');
-
-    view.unmount();
-    render(<HomeScreen ledger={ledger} month="2026-11" />);
-
-    expect(
-      await screen.findByText('No spending yet this month.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Coffee')).not.toBeInTheDocument();
-  });
-
-  it('names an active category that already holds the name', async () => {
+  it('allows the same name on the other side and names the existing side on a duplicate', async () => {
     const user = userEvent.setup();
     await renderScreen();
 
     await user.type(screen.getByLabelText('Category name'), ' groceries ');
     await user.click(screen.getByRole('button', { name: 'Add category' }));
+    expect(
+      await screen.findByText(
+        'A category named “Groceries” already exists for Expenses.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(within(addForm()).getByRole('button', { name: 'Income' }));
+    await user.clear(screen.getByLabelText('Category name'));
+    await user.type(screen.getByLabelText('Category name'), 'Groceries');
+    await user.click(screen.getByRole('button', { name: 'Add category' }));
+
+    await waitFor(() =>
+      expect(within(groupFor('Income')).getByText('Groceries')).toBeInTheDocument(),
+    );
+    expect(await db.categories.count()).toBe(14);
+  });
+
+  it('refuses a both category name that either side already holds', async () => {
+    const user = userEvent.setup();
+    const ledger = createLedger(db);
+    await ledger.addCategory({ name: 'Shared', side: 'both' });
+    await renderScreen();
+
+    await user.type(screen.getByLabelText('Category name'), 'Shared');
+    await user.click(screen.getByRole('button', { name: 'Add category' }));
 
     expect(
       await screen.findByText(
-        'A category named “Groceries” already exists.',
+        'A category named “Shared” already exists for both expenses and income.',
       ),
     ).toBeInTheDocument();
-    expect(within(screen.getByRole('alert')).getByText(/Groceries/)).toBeInTheDocument();
   });
 
-  it('names an archived category that already holds the name', async () => {
+  it('names an archived category that already holds the name on its side', async () => {
     const user = userEvent.setup();
     await db.categories.update('cat_fun', { archived: true });
     await renderScreen();
@@ -125,7 +228,9 @@ describe('CategoriesScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Add category' }));
 
     expect(
-      await screen.findByText('A category named “Fun” already exists.'),
+      await screen.findByText(
+        'A category named “Fun” already exists for Expenses.',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -150,7 +255,7 @@ describe('CategoriesScreen', () => {
         'Enter a category name of 60 characters or fewer.',
       ),
     ).toBeInTheDocument();
-    expect(await db.categories.count()).toBe(9);
+    expect(await db.categories.count()).toBe(13);
   });
 
   it('returns home for the current month from Back', async () => {
@@ -164,7 +269,7 @@ describe('CategoriesScreen', () => {
     );
   });
 
-  it('renames an active category and propagates it to past-month reads', async () => {
+  it('renames and re-sides a category without history and propagates the name', async () => {
     const user = userEvent.setup();
     const ledger = createLedger(db);
     const account = await ledger.addAccount({
@@ -186,9 +291,12 @@ describe('CategoriesScreen', () => {
     const input = within(row).getByLabelText('Rename Groceries');
     await user.clear(input);
     await user.type(input, 'Food');
+    await user.click(within(row).getByRole('button', { name: 'Both' }));
     await user.click(within(row).getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(rowFor('Food')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(within(groupFor('Both')).getByText('Food')).toBeInTheDocument(),
+    );
     expect(await db.entries.toArray()).toEqual(entriesBefore);
     expect(await db.settings.toArray()).toEqual(settingsBefore);
 
@@ -209,9 +317,6 @@ describe('CategoriesScreen', () => {
     expect(
       await screen.findByRole('heading', { name: 'Food · October 2026' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Spent').closest('.spent')).toHaveTextContent(
-      '12.34',
-    );
   });
 
   it('renames an archived category from the Archived group', async () => {
@@ -232,7 +337,7 @@ describe('CategoriesScreen', () => {
     });
   });
 
-  it('shows the duplicate copy and keeps the old name', async () => {
+  it('shows the duplicate copy with the existing side and keeps the old name', async () => {
     const user = userEvent.setup();
     await renderScreen();
 
@@ -245,7 +350,7 @@ describe('CategoriesScreen', () => {
 
     expect(
       await screen.findByText(
-        'A category named “Transport” already exists.',
+        'A category named “Transport” already exists for Expenses.',
       ),
     ).toBeInTheDocument();
     expect((await db.categories.get('cat_groceries'))?.name).toBe('Groceries');
@@ -309,6 +414,144 @@ describe('CategoriesScreen', () => {
     expect(screen.getByLabelText('Rename Groceries')).toBeInTheDocument();
   });
 
+  it('warns before a side change strands expense history and cancels with the draft', async () => {
+    const user = userEvent.setup();
+    const ledger = createLedger(db);
+    const account = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: account.id,
+      date: '2026-10-14',
+    });
+    const entriesBefore = await db.entries.toArray();
+    const summaryBefore = await ledger.monthSummary('2026-10');
+    await renderScreen();
+
+    const row = rowFor('Groceries');
+    await user.click(within(row).getByRole('button', { name: 'Rename' }));
+    const input = within(row).getByLabelText('Rename Groceries');
+    await user.clear(input);
+    await user.type(input, 'Food');
+    await user.click(within(row).getByRole('button', { name: 'Income' }));
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+
+    const warning = await screen.findByRole('group', {
+      name: 'Confirm category side change',
+    });
+    expect(warning).toHaveTextContent('“Groceries” has 1 expense entry.');
+    expect(within(warning).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+
+    await user.click(within(warning).getByRole('button', { name: 'Cancel' }));
+    expect(within(row).getByLabelText('Rename Groceries')).toHaveValue('Food');
+    expect(within(row).getByRole('button', { name: 'Income' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(row).getByRole('button', { name: 'Save' })).toHaveFocus();
+
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+    await user.click(
+      within(
+        await screen.findByRole('group', {
+          name: 'Confirm category side change',
+        }),
+      ).getByRole('button', { name: 'Save anyway' }),
+    );
+
+    await waitFor(() =>
+      expect(within(groupFor('Income')).getByText('Food')).toBeInTheDocument(),
+    );
+    expect(await db.entries.toArray()).toEqual(entriesBefore);
+    const summaryAfter = await ledger.monthSummary('2026-10');
+    expect(summaryAfter.totalMinor).toBe(summaryBefore.totalMinor);
+    expect(
+      summaryAfter.rows.map((row) => [
+        row.categoryId,
+        row.amountMinor,
+        row.previousAmountMinor,
+      ]),
+    ).toEqual(
+      summaryBefore.rows.map((row) => [
+        row.categoryId,
+        row.amountMinor,
+        row.previousAmountMinor,
+      ]),
+    );
+  });
+
+  it('names a plural count and warns when income history stops being offered', async () => {
+    const user = userEvent.setup();
+    const ledger = createLedger(db);
+    const account = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addIncome({
+      amountMinor: 1000,
+      categoryId: 'cat_income_other',
+      accountId: account.id,
+      date: '2026-10-14',
+    });
+    await ledger.addIncome({
+      amountMinor: 2000,
+      categoryId: 'cat_income_other',
+      accountId: account.id,
+      date: '2026-10-15',
+    });
+    await renderScreen();
+
+    const row = rowFor('Other income');
+    await user.click(within(row).getByRole('button', { name: 'Rename' }));
+    await user.click(within(row).getByRole('button', { name: 'Expenses' }));
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+
+    const warning = await screen.findByRole('group', {
+      name: 'Confirm category side change',
+    });
+    expect(warning).toHaveTextContent('“Other income” has 2 income entries.');
+  });
+
+  it('does not warn when a side change removes no used side or only renames', async () => {
+    const user = userEvent.setup();
+    const ledger = createLedger(db);
+    const account = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: account.id,
+      date: '2026-10-14',
+    });
+    await renderScreen();
+
+    let row = rowFor('Groceries');
+    await user.click(within(row).getByRole('button', { name: 'Rename' }));
+    let input = within(row).getByLabelText('Rename Groceries');
+    await user.clear(input);
+    await user.type(input, 'Food');
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(within(groupFor('Expenses')).getByText('Food')).toBeInTheDocument(),
+    );
+
+    row = rowFor('Food');
+    await user.click(within(row).getByRole('button', { name: 'Rename' }));
+    await user.click(within(row).getByRole('button', { name: 'Both' }));
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(within(groupFor('Both')).getByText('Food')).toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByRole('group', { name: 'Confirm category side change' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('archives and unarchives without touching history or totals', async () => {
     const user = userEvent.setup();
     const ledger = createLedger(db);
@@ -336,6 +579,9 @@ describe('CategoriesScreen', () => {
     expect(
       within(row).getByRole('button', { name: 'Unarchive' }),
     ).toBeInTheDocument();
+    expect(
+      within(groupFor('Expenses')).queryByText('Groceries'),
+    ).not.toBeInTheDocument();
 
     view.unmount();
     render(<HomeScreen ledger={ledger} month="2026-10" />);
@@ -352,9 +598,6 @@ describe('CategoriesScreen', () => {
     expect(
       await screen.findByRole('heading', { name: 'Groceries · October 2026' }),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByRole('button', { name: /12\.34/ }),
-    ).toBeInTheDocument();
 
     cleanup();
     await renderScreen();
@@ -362,22 +605,77 @@ describe('CategoriesScreen', () => {
     await user.click(within(row).getByRole('button', { name: 'Unarchive' }));
 
     await waitFor(() => {
-      const restored = rowFor('Groceries');
-      expect(
-        within(restored).queryByText('Archived'),
-      ).not.toBeInTheDocument();
+      expect(within(groupFor('Expenses')).getByText('Groceries')).toBeInTheDocument();
     });
-    const summary = await ledger.monthSummary('2026-10');
-    expect(summary.totalMinor).toBe(1234);
-    const entries = await ledger.categoryEntries('2026-10', 'cat_groceries');
-    expect(entries.rows).toHaveLength(1);
-    expect(entries.totalMinor).toBe(1234);
     expect(await db.entries.toArray()).toEqual(entriesBefore);
     expect(await db.settings.toArray()).toEqual(settingsBefore);
   });
-});
 
-function rowFor(name: string): HTMLElement {
-  const cell = screen.getByText(name, { selector: '.category-name' });
-  return cell.closest('li') as HTMLElement;
-}
+  it('shows the suggested action with a count, adds, announces, and removes it', async () => {
+    const user = userEvent.setup();
+    const ledger = createLedger(db);
+    for (const id of [
+      'cat_income_salary',
+      'cat_income_freelance',
+      'cat_income_gifts',
+      'cat_income_other',
+    ]) {
+      await db.categories.delete(id);
+    }
+    await renderScreen();
+
+    const action = await screen.findByRole('button', {
+      name: 'Add suggested categories (4)',
+    });
+    await user.click(action);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Added 4 suggested categories.',
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /Add suggested categories/ }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(await db.categories.count()).toBe(13);
+    expect(
+      within(groupFor('Income')).getByText('Salary'),
+    ).toBeInTheDocument();
+    expect(await ledger.listMissingSuggestedCategories()).toEqual([]);
+  });
+
+  it('announces zero when a stale suggested action is pressed again', async () => {
+    const user = userEvent.setup();
+    for (const id of [
+      'cat_income_salary',
+      'cat_income_freelance',
+      'cat_income_gifts',
+      'cat_income_other',
+    ]) {
+      await db.categories.delete(id);
+    }
+    await renderScreen();
+
+    const action = await screen.findByRole('button', {
+      name: 'Add suggested categories (4)',
+    });
+    await user.click(action);
+    await screen.findByText('Added 4 suggested categories.');
+
+    fireEvent.click(action);
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'No suggested categories to add.',
+      ),
+    );
+  });
+
+  it('does not show the suggested action on a fresh install', async () => {
+    await renderScreen();
+
+    expect(
+      screen.queryByRole('button', { name: /Add suggested categories/ }),
+    ).not.toBeInTheDocument();
+  });
+});

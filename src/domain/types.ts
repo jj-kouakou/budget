@@ -3,6 +3,9 @@ export type EntryKind = 'expense' | 'income' | 'transfer' | 'opening';
 export type LocalDate = string; // YYYY-MM-DD
 export type MonthKey = string; // YYYY-MM
 
+export type CategorySide = 'expense' | 'income' | 'both';
+export type CategorizedEntryKind = 'expense' | 'income';
+
 export interface Account {
   id: string; // UUID
   name: string; // trimmed, 1..60 characters
@@ -13,7 +16,14 @@ export interface Account {
 export interface Category {
   id: string; // stable string; seed ids are cat_*
   name: string; // display name
+  side: CategorySide; // which entry kinds may use it
   archived: boolean;
+}
+
+export interface SuggestedCategory {
+  id: string;
+  name: string;
+  side: CategorySide;
 }
 
 export interface Entry {

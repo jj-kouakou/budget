@@ -52,6 +52,7 @@ erDiagram
   CATEGORY {
     string id
     string name
+    string side
     bool archived
   }
 ```
@@ -70,6 +71,9 @@ Rules that fall out of this, and are not negotiable later:
   once when the account is added.
 - Categories are flat, user-managed, one per expense/income, archived rather
   than deleted so history stays labelled.
+- Every category carries a **side** — `expense`, `income`, or `both` — stored
+  on the category, not on the entry. The side decides where the category is
+  offered; it never rewrites or filters history.
 
 ## Storage
 
@@ -109,5 +113,4 @@ changes. Slice 3 fixed the v1 file shape in
 ## Deliberately left open
 
 Refund handling (negative expense vs. income), edit/delete semantics and
-whether history is audited, the category seed list, and reporting charts
-beyond the headline.
+whether history is audited, and reporting charts beyond the headline.

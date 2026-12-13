@@ -348,7 +348,10 @@ describe('HomeScreen', () => {
       render(<HomeScreen ledger={ledger} month="2026-11" />);
 
       await screen.findByRole('button', { name: /^Groceries, / });
-      await ledger.renameCategory('cat_groceries', 'Food');
+      await ledger.updateCategory('cat_groceries', {
+        name: 'Food',
+        side: 'expense',
+      });
 
       await waitFor(() =>
         expect(
@@ -639,19 +642,19 @@ describe('HomeScreen storage warning', () => {
     await addExpense(2000, 'cat_groceries');
     await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-11-03',
     });
     await ledger.addIncome({
       amountMinor: 100000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-10-03',
     });
     await ledger.addIncome({
       amountMinor: 50000,
-      categoryId: 'cat_groceries',
+      categoryId: 'cat_income_salary',
       accountId: checking.id,
       date: '2026-11-04',
     });
