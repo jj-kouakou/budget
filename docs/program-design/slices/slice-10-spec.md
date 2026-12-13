@@ -1,7 +1,7 @@
 # Slice 10 Program Design Spec — Separate expense and income categories
 
 - **Gate:** Slice Program Design (workflow step 5).
-- **Status:** built, reviewed, and closed 2026-12-13; release pending.
+- **Status:** built, reviewed, and closed 2026-12-13; deployed 2026-12-13.
 - **Sources:** `docs/product/slices/slice-10-scope.md`,
   `docs/architecture/slices/slice-10-architecture.md`,
   `docs/architecture/north-star.md`, `CONTEXT.md`, and the current `src/`

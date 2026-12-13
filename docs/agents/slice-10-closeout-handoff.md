@@ -12,11 +12,12 @@ updated the backlog.
 
 | Ref | Commit | Meaning |
 |---|---|---|
-| `slice-10` | `45b7e4c` plus this close-out commit | build, review record, close-out reconciliation |
-| `master` | `4dde393` | slice 10 not merged; release pending |
+| `slice-10` | `e1c70b8` | build, review record, close-out reconciliation |
+| `master` | `0a393b1` | `--no-ff` merge of `slice-10`; pushed |
+| `slice-10-complete` | `0a393b1` | release tag |
 
-Slice 10 is built, reviewed, and closed out. It is **not merged or deployed**;
-release is a separate pass, as the build handoff records.
+Slice 10 is built, reviewed, closed out, merged, pushed, tagged, and
+deployed. Release verification is below.
 
 ## 1. All tickets pass their tests — confirmed
 
@@ -145,16 +146,18 @@ Close-out did not repeat that matrix. Still not verified:
 - Restoring a genuine pre-change v1 file from the real ledger.
 - A physical phone install.
 
-## Release status and next
+## Release — verified 2026-12-13
 
-Not merged, not tagged, not deployed. The release pass should:
-
-1. Merge `slice-10` into `master` with `--no-ff` and tag
-   `slice-10-complete`.
-2. Push and deploy; verify the live bundle holds the side migration and the
-   v2 backup.
-3. Take a fresh backup of the real ledger and restore it into a test copy
-   before relying on the migration. This is the pre-build check that remains
-   open from the scope gate.
-
-No deploy has happened for slice 10.
+- `git merge --no-ff slice-10` produced `0a393b1` on `master`; the merge tree
+  equals `slice-10`.
+- Pushed `86719d9..0a393b1` to `origin/master`; pushed tag
+  `slice-10-complete`.
+- GitHub Actions “Deploy to GitHub Pages” run `49168881728` completed with
+  build and deploy green.
+- The live site at https://jj-kouakou.github.io/budget/ returns `200` and
+  serves `assets/index-7SaQVQDR.js`, the same hash as the local production
+  build. The live bundle contains `cat_income_salary` and
+  `category-side-mismatch`.
+- Still open: take a fresh backup of the real ledger and restore it into a
+  test copy before relying on the migration. This is the pre-build check from
+  the scope gate; no real-ledger restore was performed in this session.

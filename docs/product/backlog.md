@@ -19,7 +19,7 @@ The app replaces the spreadsheet that gets abandoned in week three.
 | 7 | Record income | Record money coming in, categorized, and see or correct it without inflating spending. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 6 | Track account balances | Enter opening balances and see what each account holds or owes. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 9 | Faster entry and a menu | Start an expense from any screen in two or three taps; reach every screen from one menu; the app remembers the last category used for expenses and for income. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
-| 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each and a recent-first picker with an All categories list, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Done — built, reviewed, and closed 2026-12-13; release pending |
+| 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each and a recent-first picker with an All categories list, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Done — deployed 2026-12-13 at https://jj-kouakou.github.io/budget/ |
 
 ## Why this order
 
@@ -254,6 +254,14 @@ The app replaces the spreadsheet that gets abandoned in week three.
   backlog work: the next action is release, not another slice. The release
   still needs the real-ledger backup/restore check recorded in the build
   handoff.
+- **Slice 10 release verified 2026-12-13:** `slice-10` was merged into
+  `master` at `0a393b1` with `--no-ff`, tagged `slice-10-complete`, and pushed
+  (`86719d9..0a393b1`). GitHub Actions run `49168881728` (build and deploy)
+  completed green. The live site returns `200` and serves
+  `assets/index-7SaQVQDR.js`, the same bundle as the local production build;
+  the live bundle contains `cat_income_salary` and
+  `category-side-mismatch`. The release-time real-ledger backup/restore check
+  is still open.
 
 ## Out of scope
 

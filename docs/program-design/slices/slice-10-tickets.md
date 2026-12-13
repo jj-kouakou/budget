@@ -1,7 +1,7 @@
 # Slice 10 Tickets — Separate expense and income categories
 
 - **Gate:** Ticket Breakdown (workflow step 6).
-- **Status:** built, reviewed, and closed 2026-12-13; release pending.
+- **Status:** built, reviewed, and closed 2026-12-13; deployed 2026-12-13.
 - **Spec:** `docs/program-design/slices/slice-10-spec.md`.
 - **Scope:** `docs/product/slices/slice-10-scope.md`.
 - **Architecture:** `docs/architecture/slices/slice-10-architecture.md`.

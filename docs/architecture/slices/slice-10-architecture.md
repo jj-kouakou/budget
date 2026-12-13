@@ -6,7 +6,7 @@ ledgers classify their categories from use, a suggested set is offered
 additively, and the picker shows up to five recent categories per side before
 **All categories**.
 
-**Status:** architecture decided 2026-12-12; built and reviewed 2026-12-12; closed out 2026-12-13; release pending.
+**Status:** architecture decided 2026-12-12; built and reviewed 2026-12-12; closed out 2026-12-13; deployed 2026-12-13.
 
 Extends `docs/architecture/north-star.md`,
 `docs/architecture/slices/slice-01-architecture.md`,
