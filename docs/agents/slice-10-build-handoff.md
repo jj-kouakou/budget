@@ -8,6 +8,15 @@ and income categories. Close-out and release are separate passes.
 **Outcome:** built and reviewed on 2026-12-12. All twelve tickets are
 implemented and their tests pass. The slice is release-ready but not deployed.
 
+## Branch and commits
+
+Branch `slice-10`, cut from `master` at `4dde393`.
+
+| Ref | Subject |
+|---|---|
+| `fd9debb` | docs: record slice 10 gate, build, and review |
+| `4a673a0` | feat: separate expense and income categories |
+
 ## What was built
 
 | Ticket | Result |
