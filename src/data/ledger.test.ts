@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Account, AccountType, Entry } from '../domain/types';
+import type { Account, AccountType, Category, Entry } from '../domain/types';
 import { BudgetDatabase, SCHEMA_VERSION } from './db';
 import {
   BACKUP_SCHEMA_VERSION,
@@ -21,7 +21,8 @@ import {
   createLedger,
 } from './ledger';
 import type { Ledger, AccountBalanceListItem } from './ledger';
-import { STARTER_CATEGORIES } from './seed';
+import { SUGGESTED_CATEGORIES } from './seed';
+import { entryFieldErrors } from '../app/entryFieldErrors';
 
 const databases: BudgetDatabase[] = [];
 
@@ -77,7 +78,7 @@ function balanceRow(
 }
 
 describe('initialize', () => {
-  it('seeds CAD settings and nine starter categories', async () => {
+  it('seeds CAD settings and thirteen suggested categories', async () => {
     const db = openDatabase();
     const ledger = createLedger(db);
 
@@ -89,17 +90,22 @@ describe('initialize', () => {
       currencyExponent: 2,
     });
     const categories = await db.categories.toArray();
-    expect(categories).toHaveLength(9);
+    expect(categories).toHaveLength(13);
     const byId = (left: { id: string }, right: { id: string }) =>
       left.id.localeCompare(right.id);
     expect(
-      categories.sort(byId).map((category) => [category.id, category.name]),
-    ).toEqual(
-      [...STARTER_CATEGORIES]
+      categories
         .sort(byId)
-        .map((category) => [category.id, category.name]),
+        .map((category) => [category.id, category.name, category.side]),
+    ).toEqual(
+      [...SUGGESTED_CATEGORIES]
+        .sort(byId)
+        .map((category) => [category.id, category.name, category.side]),
     );
     expect(categories.every((category) => category.archived === false)).toBe(
+      true,
+    );
+    expect(categories.every((category) => category.side !== 'both')).toBe(
       true,
     );
   });
@@ -125,11 +131,11 @@ describe('initialize', () => {
 
     await ledger.initialize();
 
-    expect(await db.categories.count()).toBe(9);
+    expect(await db.categories.count()).toBe(13);
     expect(await db.categories.get('cat_groceries')).toEqual({
       id: 'cat_groceries',
       name: 'Food',
-      archived: true,
+      side: 'expense', archived: true,
     });
     expect(await db.settings.get('app')).toEqual({
       id: 'app',
@@ -308,7 +314,7 @@ describe('category writes', () => {
   it('adds a trimmed active category and lists the stored row', async () => {
     const { ledger } = await setup();
 
-    const category = await ledger.addCategory('  Coffee  ');
+    const category = await ledger.addCategory({ name: '  Coffee  ', side: 'expense' });
 
     expect(category).toMatchObject({ name: 'Coffee', archived: false });
     expect(category.id).toMatch(
@@ -323,7 +329,7 @@ describe('category writes', () => {
       const { ledger } = await setup();
 
       const error = await ledger
-        .addCategory(name)
+        .addCategory({ name: name, side: 'expense' })
         .catch((caught: unknown) => caught);
 
       expect(error).toBeInstanceOf(LedgerError);
@@ -334,7 +340,7 @@ describe('category writes', () => {
   it('accepts a 60-character category name', async () => {
     const { ledger } = await setup();
 
-    const category = await ledger.addCategory('a'.repeat(60));
+    const category = await ledger.addCategory({ name: 'a'.repeat(60), side: 'expense' });
 
     expect(category.name).toHaveLength(60);
   });
@@ -343,7 +349,7 @@ describe('category writes', () => {
     const { db, ledger } = await setup();
 
     const error = await ledger
-      .addCategory(' groceries ')
+      .addCategory({ name: ' groceries ', side: 'expense' })
       .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(LedgerError);
@@ -351,7 +357,7 @@ describe('category writes', () => {
       code: 'duplicate-category-name',
       existingCategoryName: 'Groceries',
     });
-    expect(await db.categories.count()).toBe(9);
+    expect(await db.categories.count()).toBe(13);
   });
 
   it('refuses a duplicate name held by an archived category', async () => {
@@ -359,7 +365,7 @@ describe('category writes', () => {
     await db.categories.update('cat_groceries', { archived: true });
 
     const error = await ledger
-      .addCategory('GROCERIES')
+      .addCategory({ name: 'GROCERIES', side: 'expense' })
       .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(LedgerError);
@@ -372,19 +378,19 @@ describe('category writes', () => {
   it('renames a category, trimming the name', async () => {
     const { db, ledger } = await setup();
 
-    await ledger.renameCategory('cat_groceries', '  Food  ');
+    await ledger.updateCategory('cat_groceries', { name: '  Food  ', side: 'expense' });
 
     expect(await db.categories.get('cat_groceries')).toEqual({
       id: 'cat_groceries',
       name: 'Food',
-      archived: false,
+      side: 'expense', archived: false,
     });
   });
 
   it('allows renaming a category to its own name with different capitalisation', async () => {
     const { db, ledger } = await setup();
 
-    await ledger.renameCategory('cat_groceries', 'GROCERIES');
+    await ledger.updateCategory('cat_groceries', { name: 'GROCERIES', side: 'expense' });
 
     expect((await db.categories.get('cat_groceries'))?.name).toBe('GROCERIES');
   });
@@ -393,7 +399,7 @@ describe('category writes', () => {
     const { db, ledger } = await setup();
 
     const error = await ledger
-      .renameCategory('cat_groceries', 'Transport')
+      .updateCategory('cat_groceries', { name: 'Transport', side: 'expense' })
       .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(LedgerError);
@@ -408,7 +414,7 @@ describe('category writes', () => {
     const { ledger } = await setup();
 
     const error = await ledger
-      .renameCategory('cat_missing', 'Food')
+      .updateCategory('cat_missing', { name: 'Food', side: 'expense' })
       .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(LedgerError);
@@ -428,7 +434,7 @@ describe('category writes', () => {
       date: '2026-10-14',
     });
 
-    await ledger.renameCategory('cat_groceries', 'Food');
+    await ledger.updateCategory('cat_groceries', { name: 'Food', side: 'expense' });
 
     expect(await db.entries.get(entry.id)).toEqual(entry);
     const summary = await ledger.monthSummary('2026-10');
@@ -456,7 +462,7 @@ describe('category writes', () => {
     expect(await db.categories.get('cat_fun')).toEqual({
       id: 'cat_fun',
       name: 'Fun',
-      archived: true,
+      side: 'expense', archived: true,
     });
 
     await ledger.setCategoryArchived('cat_fun', false);
@@ -490,8 +496,8 @@ describe('category writes', () => {
     const { ledger } = await setup();
     const older = await ledger.readBackupData();
 
-    await ledger.addCategory('Coffee');
-    await ledger.renameCategory('cat_groceries', 'Dining');
+    await ledger.addCategory({ name: 'Coffee', side: 'expense' });
+    await ledger.updateCategory('cat_groceries', { name: 'Dining', side: 'expense' });
     await ledger.setCategoryArchived('cat_fun', true);
     const newer = await ledger.readBackupData();
 
@@ -764,8 +770,8 @@ describe('monthSummary', () => {
   it('sorts by amount, then name, then category id', async () => {
     const { db, ledger, checking } = await setup();
     await db.categories.bulkAdd([
-      { id: 'cat_z_same', name: 'Same', archived: false },
-      { id: 'cat_a_same', name: 'Same', archived: false },
+      { id: 'cat_z_same', name: 'Same', side: 'expense', archived: false },
+      { id: 'cat_a_same', name: 'Same', side: 'expense', archived: false },
     ]);
     await db.entries.bulkAdd([
       {
@@ -1088,10 +1094,10 @@ describe('monthSummary', () => {
     it('orders current rows first, then previous-only rows, with name and id tie-breaks', async () => {
       const { db, ledger, checking } = await setup();
       await db.categories.bulkAdd([
-        { id: 'cat_a_same_current', name: 'Same current', archived: false },
-        { id: 'cat_z_same_current', name: 'Same current', archived: false },
-        { id: 'cat_a_same_prev', name: 'Same prev', archived: false },
-        { id: 'cat_z_same_prev', name: 'Same prev', archived: false },
+        { id: 'cat_a_same_current', name: 'Same current', side: 'expense', archived: false },
+        { id: 'cat_z_same_current', name: 'Same current', side: 'expense', archived: false },
+        { id: 'cat_a_same_prev', name: 'Same prev', side: 'expense', archived: false },
+        { id: 'cat_z_same_prev', name: 'Same prev', side: 'expense', archived: false },
       ]);
       await ledger.addExpense({
         amountMinor: 900,
@@ -1389,7 +1395,7 @@ describe('monthSummary', () => {
         date: '2026-11-05',
       });
 
-      await ledger.renameCategory('cat_groceries', 'Food');
+      await ledger.updateCategory('cat_groceries', { name: 'Food', side: 'expense' });
 
       expect((await ledger.monthSummary('2026-11')).rows).toEqual([
         {
@@ -1550,9 +1556,9 @@ describe('monthSummary', () => {
       expect(previousOnly.rows).toEqual([]);
     });
 
-    it('keeps the schema and backup versions at 1', () => {
+    it('keeps the schema at 1 and the backup at 2', () => {
       expect(SCHEMA_VERSION).toBe(1);
-      expect(BACKUP_SCHEMA_VERSION).toBe(1);
+      expect(BACKUP_SCHEMA_VERSION).toBe(2);
     });
   });
 });
@@ -1562,16 +1568,20 @@ describe('categories and settings reads', () => {
     const db = openDatabase();
     const ledger = createLedger(db);
     await ledger.initialize();
-    await db.categories.add({ id: 'cat_aaa', name: 'Bills', archived: true });
+    await db.categories.add({ id: 'cat_aaa', name: 'Bills', side: 'expense', archived: true });
 
     expect((await ledger.listCategories()).map((category) => category.id)).toEqual([
       'cat_bills',
       'cat_eating_out',
+      'cat_income_freelance',
       'cat_fun',
+      'cat_income_gifts',
       'cat_groceries',
       'cat_health',
       'cat_housing',
       'cat_other',
+      'cat_income_other',
+      'cat_income_salary',
       'cat_shopping',
       'cat_transport',
       'cat_aaa',
@@ -1583,8 +1593,8 @@ describe('categories and settings reads', () => {
     const ledger = createLedger(db);
     await ledger.initialize();
     await db.categories.bulkAdd([
-      { id: 'cat_z_same', name: 'Same', archived: false },
-      { id: 'cat_a_same', name: 'Same', archived: false },
+      { id: 'cat_z_same', name: 'Same', side: 'expense', archived: false },
+      { id: 'cat_a_same', name: 'Same', side: 'expense', archived: false },
     ]);
 
     const sameIds = (await ledger.listCategories())
@@ -3337,14 +3347,14 @@ describe('transfer backup round-trip', () => {
     expect(await restored.listTransfers()).toHaveLength(1);
   });
 
-  it('keeps both schema versions at 1', () => {
+  it('keeps the schema at 1 and the backup at 2', () => {
     expect(SCHEMA_VERSION).toBe(1);
-    expect(BACKUP_SCHEMA_VERSION).toBe(1);
+    expect(BACKUP_SCHEMA_VERSION).toBe(2);
   });
 });
 
 describe('backup operations', () => {
-  function backupData() {
+  function backupData(): BackupData {
     return {
       accounts: [
         {
@@ -3355,8 +3365,8 @@ describe('backup operations', () => {
         },
       ],
       categories: [
-        { id: 'cat_food', name: 'Food', archived: false },
-        { id: 'cat_fun', name: 'Fun', archived: true },
+        { id: 'cat_food', name: 'Food', side: 'expense', archived: false },
+        { id: 'cat_fun', name: 'Fun', side: 'expense', archived: true },
       ],
       entries: [
         {
@@ -3432,6 +3442,10 @@ describe('backup operations', () => {
       'cat_groceries',
       'cat_health',
       'cat_housing',
+      'cat_income_freelance',
+      'cat_income_gifts',
+      'cat_income_other',
+      'cat_income_salary',
       'cat_other',
       'cat_shopping',
       'cat_transport',
@@ -3654,7 +3668,7 @@ describe('income record and list', () => {
   ) {
     return ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId,
       date: '2026-11-02',
       ...overrides,
@@ -3672,7 +3686,7 @@ describe('income record and list', () => {
       date: '2026-11-02',
       amountMinor: 240000,
       accountId: checking.id,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
     });
     expect(entry).not.toHaveProperty('toAccountId');
     expect(await db.entries.get(entry.id)).toEqual(entry);
@@ -3751,7 +3765,7 @@ describe('income record and list', () => {
 
   it('rejects an archived category', async () => {
     const { db, ledger, checking } = await setup();
-    await ledger.setCategoryArchived('cat_other', true);
+    await ledger.setCategoryArchived('cat_income_other', true);
 
     const error = await addIncome(
       ledger,
@@ -3765,7 +3779,7 @@ describe('income record and list', () => {
 
   it('uses the documented validation precedence', async () => {
     const { ledger, checking } = await setup();
-    await ledger.setCategoryArchived('cat_other', true);
+    await ledger.setCategoryArchived('cat_income_other', true);
 
     await expect(
       addIncome(
@@ -3940,11 +3954,14 @@ describe('income record and list', () => {
   it('joins current labels without rewriting the entry', async () => {
     const { db, ledger, checking } = await setup();
     const entry = await addIncome(ledger, {}, checking.id);
-    await ledger.renameCategory('cat_other', 'Salary');
+    await ledger.updateCategory('cat_income_other', {
+      name: 'Wages',
+      side: 'income',
+    });
     await ledger.renameAccount(checking.id, 'Everyday');
 
     expect((await ledger.listIncome())[0]).toMatchObject({
-      categoryName: 'Salary',
+      categoryName: 'Wages',
       accountName: 'Everyday',
     });
     expect(await db.entries.get(entry.id)).toEqual(entry);
@@ -3999,7 +4016,7 @@ describe('income corrections', () => {
     });
     const entry = await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-11-02',
     });
@@ -4012,7 +4029,7 @@ describe('income corrections', () => {
 
     const updated = await ledger.updateIncome(entry.id, {
       amountMinor: 250000,
-      categoryId: 'cat_groceries',
+      categoryId: 'cat_income_salary',
       accountId: savings.id,
       date: '2027-01-01',
     });
@@ -4021,7 +4038,7 @@ describe('income corrections', () => {
       id: entry.id,
       kind: 'income',
       amountMinor: 250000,
-      categoryId: 'cat_groceries',
+      categoryId: 'cat_income_salary',
       accountId: savings.id,
       date: '2027-01-01',
     });
@@ -4031,7 +4048,7 @@ describe('income corrections', () => {
       {
         id: entry.id,
         amountMinor: 250000,
-        categoryName: 'Groceries',
+        categoryName: 'Salary',
         accountName: 'Savings',
         date: '2027-01-01',
       },
@@ -4071,12 +4088,12 @@ describe('income corrections', () => {
 
   it('rejects invalid fields without changing the row', async () => {
     const { db, ledger, entry } = await setup();
-    await ledger.setCategoryArchived('cat_transport', true);
+    await ledger.setCategoryArchived('cat_income_gifts', true);
 
     await expect(
       ledger.updateIncome(entry.id, {
         amountMinor: 0,
-        categoryId: 'cat_transport',
+        categoryId: 'cat_income_gifts',
         accountId: entry.accountId,
         date: entry.date,
       }),
@@ -4084,7 +4101,7 @@ describe('income corrections', () => {
     await expect(
       ledger.updateIncome(entry.id, {
         amountMinor: 100,
-        categoryId: 'cat_transport',
+        categoryId: 'cat_income_gifts',
         accountId: entry.accountId,
         date: '2026-02-30',
       }),
@@ -4092,7 +4109,7 @@ describe('income corrections', () => {
     await expect(
       ledger.updateIncome(entry.id, {
         amountMinor: 100,
-        categoryId: 'cat_transport',
+        categoryId: 'cat_income_gifts',
         accountId: 'gone',
         date: '2026-11-02',
       }),
@@ -4108,7 +4125,7 @@ describe('income corrections', () => {
     await expect(
       ledger.updateIncome(entry.id, {
         amountMinor: 100,
-        categoryId: 'cat_transport',
+        categoryId: 'cat_income_gifts',
         accountId: entry.accountId,
         date: '2026-11-02',
       }),
@@ -4119,16 +4136,16 @@ describe('income corrections', () => {
 
   it('keeps the stored archived category on correction', async () => {
     const { db, ledger, entry } = await setup();
-    await ledger.setCategoryArchived('cat_other', true);
+    await ledger.setCategoryArchived('cat_income_other', true);
 
     const updated = await ledger.updateIncome(entry.id, {
       amountMinor: 999,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: entry.accountId,
       date: entry.date,
     });
 
-    expect(updated.categoryId).toBe('cat_other');
+    expect(updated.categoryId).toBe('cat_income_other');
     expect(await db.entries.get(entry.id)).toEqual(updated);
   });
 
@@ -4146,7 +4163,7 @@ describe('income corrections', () => {
 
     const updated = await ledger.updateIncome('stray', {
       amountMinor: 200,
-      categoryId: 'cat_groceries',
+      categoryId: 'cat_income_salary',
       accountId: checking.id,
       date: '2026-11-03',
     });
@@ -4154,7 +4171,7 @@ describe('income corrections', () => {
     expect(updated).toMatchObject({
       toAccountId: 'stray-destination',
       amountMinor: 200,
-      categoryId: 'cat_groceries',
+      categoryId: 'cat_income_salary',
       date: '2026-11-03',
     });
     expect((await db.entries.get('stray'))?.toAccountId).toBe(
@@ -4175,7 +4192,7 @@ describe('income corrections', () => {
 
     await ledger.updateIncome(entry.id, {
       amountMinor: entry.amountMinor,
-      categoryId: entry.categoryId ?? 'cat_other',
+      categoryId: entry.categoryId ?? 'cat_income_other',
       accountId: entry.accountId,
       date: '2027-02-01',
     });
@@ -4241,7 +4258,7 @@ describe('income spending invariants', () => {
 
     await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-11-03',
     });
@@ -4261,7 +4278,7 @@ describe('income spending invariants', () => {
 
     await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-10-03',
     });
@@ -4287,13 +4304,13 @@ describe('income spending invariants', () => {
 
     await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_groceries',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-10-03',
     });
     await ledger.addIncome({
       amountMinor: 300000,
-      categoryId: 'cat_groceries',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-11-03',
     });
@@ -4326,14 +4343,14 @@ describe('income spending invariants', () => {
     const previousBefore = await ledger.monthSummary('2026-12');
     const income = await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-11-03',
     });
 
     await ledger.updateIncome(income.id, {
       amountMinor: 1,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2027-01-01',
     });
@@ -4375,7 +4392,7 @@ describe('income backup round-trip', () => {
     const { ledger, checking } = await setup();
     const entry = await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-11-02',
     });
@@ -4390,7 +4407,7 @@ describe('income backup round-trip', () => {
         id: entry.id,
         date: '2026-11-02',
         amountMinor: 240000,
-        categoryName: 'Other',
+        categoryName: 'Other income',
         accountId: checking.id,
         accountName: 'Checking',
         accountType: 'checking',
@@ -4493,9 +4510,9 @@ describe('income backup round-trip', () => {
     ]);
   });
 
-  it('keeps both schema versions at 1', () => {
+  it('keeps the schema at 1 and the backup at 2', () => {
     expect(SCHEMA_VERSION).toBe(1);
-    expect(BACKUP_SCHEMA_VERSION).toBe(1);
+    expect(BACKUP_SCHEMA_VERSION).toBe(2);
   });
 });
 
@@ -5386,7 +5403,7 @@ describe('opening balance invariants', () => {
 
     const income = await ledger.addIncome({
       amountMinor: 2000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-11-02',
     });
@@ -5396,7 +5413,7 @@ describe('opening balance invariants', () => {
 
     await ledger.updateIncome(income.id, {
       amountMinor: 2500,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-11-02',
     });
@@ -5622,9 +5639,9 @@ describe('opening balance backup round-trip', () => {
     });
   });
 
-  it('keeps both schema versions at 1', () => {
+  it('keeps the schema at 1 and the backup at 2', () => {
     expect(SCHEMA_VERSION).toBe(1);
-    expect(BACKUP_SCHEMA_VERSION).toBe(1);
+    expect(BACKUP_SCHEMA_VERSION).toBe(2);
   });
 });
 
@@ -5669,7 +5686,7 @@ describe('remembered categories', () => {
 
     await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: account.id,
       date: '2026-11-02',
     });
@@ -5679,7 +5696,7 @@ describe('remembered categories', () => {
       currency: 'CAD',
       currencyExponent: 2,
       lastAccountId: 'acct-previous',
-      lastIncomeCategoryId: 'cat_other',
+      lastIncomeCategoryId: 'cat_income_other',
     });
   });
 
@@ -5698,14 +5715,14 @@ describe('remembered categories', () => {
 
     await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: account.id,
       date: '2026-11-02',
     });
 
     const settings = await db.settings.get('app');
     expect(settings?.lastExpenseCategoryId).toBe('cat_groceries');
-    expect(settings?.lastIncomeCategoryId).toBe('cat_other');
+    expect(settings?.lastIncomeCategoryId).toBe('cat_income_other');
   });
 
   it('updates write neither remembered field', async () => {
@@ -5718,13 +5735,13 @@ describe('remembered categories', () => {
     });
     const income = await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: account.id,
       date: '2026-11-02',
     });
     await db.settings.update('app', {
       lastExpenseCategoryId: 'cat_groceries',
-      lastIncomeCategoryId: 'cat_other',
+      lastIncomeCategoryId: 'cat_income_other',
     });
 
     await ledger.updateExpense(expense.id, {
@@ -5735,7 +5752,7 @@ describe('remembered categories', () => {
     });
     await ledger.updateIncome(income.id, {
       amountMinor: 250000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: account.id,
       date: '2026-11-03',
     });
@@ -5746,7 +5763,7 @@ describe('remembered categories', () => {
       currencyExponent: 2,
       lastAccountId: account.id,
       lastExpenseCategoryId: 'cat_groceries',
-      lastIncomeCategoryId: 'cat_other',
+      lastIncomeCategoryId: 'cat_income_other',
     });
   });
 
@@ -5776,7 +5793,7 @@ describe('remembered categories', () => {
     const { db, ledger } = await setup();
     await db.settings.update('app', {
       lastExpenseCategoryId: 'cat_groceries',
-      lastIncomeCategoryId: 'cat_other',
+      lastIncomeCategoryId: 'cat_income_other',
     });
 
     const data = await ledger.readBackupData();
@@ -5808,7 +5825,7 @@ describe('remembered categories', () => {
     });
     await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: account.id,
       date: '2026-11-02',
     });
@@ -5830,8 +5847,909 @@ describe('remembered categories', () => {
     expect(settings.lastIncomeCategoryId).toBeUndefined();
   });
 
-  it('keeps both schema versions at 1', () => {
+  it('keeps the schema at 1 and the backup at 2', () => {
     expect(SCHEMA_VERSION).toBe(1);
-    expect(BACKUP_SCHEMA_VERSION).toBe(1);
+    expect(BACKUP_SCHEMA_VERSION).toBe(2);
+  });
+});
+
+describe('category side boot migration', () => {
+  type NoSideCategory = Omit<Category, 'side'> & { side?: unknown };
+
+  async function seedLegacyDatabase(
+    db: BudgetDatabase,
+    categories: NoSideCategory[],
+  ): Promise<void> {
+    await db.settings.add({
+      id: 'app',
+      currency: 'CAD',
+      currencyExponent: 2,
+      lastExpenseCategoryId: 'cat_groceries',
+      lastIncomeCategoryId: 'cat_income_other',
+    });
+    await db.categories.bulkAdd(categories as unknown as Category[]);
+    await db.entries.bulkAdd([
+      {
+        id: 'legacy-expense',
+        kind: 'expense',
+        date: '2026-10-02',
+        amountMinor: 100,
+        accountId: 'acct-1',
+        categoryId: 'cat_expense_only',
+      },
+      {
+        id: 'legacy-income',
+        kind: 'income',
+        date: '2026-10-03',
+        amountMinor: 200,
+        accountId: 'acct-1',
+        categoryId: 'cat_income_only',
+      },
+      {
+        id: 'legacy-both-expense',
+        kind: 'expense',
+        date: '2026-10-04',
+        amountMinor: 300,
+        accountId: 'acct-1',
+        categoryId: 'cat_both',
+      },
+      {
+        id: 'legacy-both-income',
+        kind: 'income',
+        date: '2026-10-05',
+        amountMinor: 400,
+        accountId: 'acct-1',
+        categoryId: 'cat_both',
+      },
+    ]);
+  }
+
+  function legacyCategories(): NoSideCategory[] {
+    return [
+      { id: 'cat_expense_only', name: 'Expense only', archived: false },
+      { id: 'cat_income_only', name: 'Income only', archived: false },
+      { id: 'cat_both', name: 'Both', archived: false },
+      { id: 'cat_housing', name: 'Housing', archived: false },
+      { id: 'cat_user', name: 'Mine', archived: false },
+      {
+        id: 'cat_preexisting',
+        name: 'Already set',
+        side: 'income',
+        archived: false,
+      },
+    ];
+  }
+
+  it('classifies existing rows by use and leaves everything else untouched', async () => {
+    const db = openDatabase();
+    await seedLegacyDatabase(db, legacyCategories());
+    const entriesBefore = await db.entries.toArray();
+    const settingsBefore = await db.settings.toArray();
+    const namesBefore = (await db.categories.toArray()).map((category) => [
+      category.id,
+      category.name,
+      category.archived,
+    ]);
+
+    const ledger = createLedger(db);
+    await ledger.initialize();
+
+    const categories = await db.categories.toArray();
+    expect(
+      Object.fromEntries(
+        categories.map((category) => [category.id, category.side]),
+      ),
+    ).toEqual({
+      cat_expense_only: 'expense',
+      cat_income_only: 'income',
+      cat_both: 'both',
+      cat_housing: 'expense',
+      cat_user: 'both',
+      cat_preexisting: 'income',
+    });
+    expect(await db.entries.toArray()).toEqual(entriesBefore);
+    expect(await db.settings.toArray()).toEqual(settingsBefore);
+    expect(
+      categories.map((category) => [
+        category.id,
+        category.name,
+        category.archived,
+      ]),
+    ).toEqual(namesBefore);
+    expect(categories).toHaveLength(6);
+  });
+
+  it('is a no-op on a second boot', async () => {
+    const db = openDatabase();
+    await seedLegacyDatabase(db, legacyCategories());
+    const ledger = createLedger(db);
+    await ledger.initialize();
+    const categoriesAfterFirst = await db.categories.toArray();
+    const entriesAfterFirst = await db.entries.toArray();
+    const settingsAfterFirst = await db.settings.toArray();
+
+    await ledger.initialize();
+
+    expect(await db.categories.toArray()).toEqual(categoriesAfterFirst);
+    expect(await db.entries.toArray()).toEqual(entriesAfterFirst);
+    expect(await db.settings.toArray()).toEqual(settingsAfterFirst);
+  });
+
+  it('classifies a side-less row added by an older app on the next boot', async () => {
+    const db = openDatabase();
+    const ledger = createLedger(db);
+    await ledger.initialize();
+    await db.entries.add({
+      id: 'late-expense',
+      kind: 'expense',
+      date: '2026-11-02',
+      amountMinor: 100,
+      accountId: 'acct-1',
+      categoryId: 'cat_late_used',
+    });
+    await db.categories.bulkAdd([
+      {
+        id: 'cat_late_used',
+        name: 'Late used',
+        archived: false,
+      },
+      {
+        id: 'cat_late_unused',
+        name: 'Late unused',
+        archived: false,
+      },
+    ] as unknown as Category[]);
+
+    await ledger.initialize();
+
+    expect((await db.categories.get('cat_late_used'))?.side).toBe('expense');
+    expect((await db.categories.get('cat_late_unused'))?.side).toBe('both');
+  });
+
+  it('does not seed suggestions into an existing ledger', async () => {
+    const db = openDatabase();
+    await seedLegacyDatabase(db, legacyCategories());
+    const ledger = createLedger(db);
+
+    await ledger.initialize();
+
+    expect(await db.categories.count()).toBe(6);
+    expect(
+      (await ledger.listMissingSuggestedCategories()).map(
+        (suggested) => suggested.id,
+      ),
+    ).toContain('cat_income_salary');
+  });
+
+  it('keeps the Dexie schema version at 1', async () => {
+    const db = openDatabase();
+    const ledger = createLedger(db);
+    await ledger.initialize();
+
+    expect(SCHEMA_VERSION).toBe(1);
+  });
+});
+
+describe('category sides at the ledger seam', () => {
+  async function setup() {
+    const db = openDatabase();
+    const ledger = createLedger(db);
+    await ledger.initialize();
+    const account = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    return { db, ledger, account };
+  }
+
+  it('requires a valid side on add and names the existing side on duplicates', async () => {
+    const { db, ledger } = await setup();
+
+    await expect(
+      ledger.addCategory({ name: 'Coffee', side: 'refund' as 'both' }),
+    ).rejects.toMatchObject({ code: 'invalid-category-side' });
+    await expect(
+      ledger.addCategory({ name: 'Coffee', side: undefined as never }),
+    ).rejects.toMatchObject({ code: 'invalid-category-side' });
+    await expect(
+      ledger.addCategory({ name: 'groceries', side: 'expense' }),
+    ).rejects.toMatchObject({
+      code: 'duplicate-category-name',
+      existingCategoryName: 'Groceries',
+      existingCategorySide: 'expense',
+    });
+    await expect(
+      ledger.addCategory({ name: 'groceries', side: 'both' }),
+    ).rejects.toMatchObject({
+      code: 'duplicate-category-name',
+      existingCategorySide: 'expense',
+    });
+    expect(await db.categories.count()).toBe(13);
+  });
+
+  it('allows one name per non-overlapping side and blocks an archived name', async () => {
+    const { db, ledger } = await setup();
+
+    const expense = await ledger.addCategory({
+      name: 'Consulting',
+      side: 'expense',
+    });
+    const income = await ledger.addCategory({
+      name: 'Consulting',
+      side: 'income',
+    });
+    expect(expense.id).not.toBe(income.id);
+    await expect(
+      ledger.addCategory({ name: 'Consulting', side: 'both' }),
+    ).rejects.toMatchObject({
+      code: 'duplicate-category-name',
+      existingCategoryName: 'Consulting',
+    });
+
+    await ledger.setCategoryArchived(income.id, true);
+    await expect(
+      ledger.addCategory({ name: 'consulting', side: 'income' }),
+    ).rejects.toMatchObject({
+      code: 'duplicate-category-name',
+      existingCategoryName: 'Consulting',
+    });
+    expect(await db.categories.count()).toBe(15);
+  });
+
+  it('re-sides and renames in one update, excluding self from uniqueness', async () => {
+    const { db, ledger } = await setup();
+
+    await ledger.updateCategory('cat_groceries', {
+      name: 'GROCERIES',
+      side: 'income',
+    });
+
+    expect(await db.categories.get('cat_groceries')).toEqual({
+      id: 'cat_groceries',
+      name: 'GROCERIES',
+      side: 'income',
+      archived: false,
+    });
+    await expect(
+      ledger.updateCategory('cat_groceries', {
+        name: 'Salary',
+        side: 'income',
+      }),
+    ).rejects.toMatchObject({
+      code: 'duplicate-category-name',
+      existingCategorySide: 'income',
+    });
+    await expect(
+      ledger.updateCategory('cat_missing', {
+        name: 'Food',
+        side: 'expense',
+      }),
+    ).rejects.toMatchObject({ code: 'unknown-category' });
+  });
+
+  it('allows a side change with history and leaves entries untouched', async () => {
+    const { db, ledger, account } = await setup();
+    const entry = await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+
+    await ledger.updateCategory('cat_groceries', {
+      name: 'Groceries',
+      side: 'income',
+    });
+
+    expect(await db.entries.get(entry.id)).toEqual(entry);
+    expect((await db.categories.get('cat_groceries'))?.side).toBe('income');
+  });
+
+  it('counts usage by kind and ignores transfers and openings', async () => {
+    const { db, ledger, account } = await setup();
+    const shared = await ledger.addCategory({
+      name: 'Shared',
+      side: 'both',
+    });
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: shared.id,
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    await ledger.addIncome({
+      amountMinor: 200,
+      categoryId: shared.id,
+      accountId: account.id,
+      date: '2026-11-03',
+    });
+    await db.entries.bulkAdd([
+      {
+        id: 'transfer-with-category',
+        kind: 'transfer',
+        date: '2026-11-04',
+        amountMinor: 300,
+        accountId: account.id,
+        toAccountId: account.id,
+        categoryId: shared.id,
+      },
+      {
+        id: 'opening-with-category',
+        kind: 'opening',
+        date: '2026-11-05',
+        amountMinor: 400,
+        accountId: account.id,
+        categoryId: shared.id,
+      },
+    ]);
+
+    expect(await ledger.categoryUsage(shared.id)).toEqual({
+      expenseEntries: 1,
+      incomeEntries: 1,
+    });
+    expect(await ledger.categoryUsage('cat_fun')).toEqual({
+      expenseEntries: 0,
+      incomeEntries: 0,
+    });
+    await expect(ledger.categoryUsage('cat_missing')).rejects.toMatchObject({
+      code: 'unknown-category',
+    });
+  });
+
+  it('returns at most five recent categories, newest by date then id', async () => {
+    const { ledger, account } = await setup();
+    const used = [
+      ['cat_fun', '2026-11-01'],
+      ['cat_health', '2026-11-02'],
+      ['cat_shopping', '2026-11-03'],
+      ['cat_bills', '2026-11-04'],
+      ['cat_housing', '2026-11-05'],
+      ['cat_groceries', '2026-11-06'],
+    ] as const;
+    for (const [categoryId, date] of used) {
+      await ledger.addExpense({
+        amountMinor: 100,
+        categoryId,
+        accountId: account.id,
+        date,
+      });
+    }
+
+    expect(
+      (await ledger.listRecentCategories('expense')).map(
+        (category) => category.id,
+      ),
+    ).toEqual([
+      'cat_groceries',
+      'cat_housing',
+      'cat_bills',
+      'cat_shopping',
+      'cat_health',
+    ]);
+  });
+
+  it('orders a both category independently per side', async () => {
+    const { ledger, account } = await setup();
+    const shared = await ledger.addCategory({
+      name: 'Shared',
+      side: 'both',
+    });
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: shared.id,
+      accountId: account.id,
+      date: '2026-11-01',
+    });
+    await ledger.addIncome({
+      amountMinor: 100,
+      categoryId: shared.id,
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_fun',
+      accountId: account.id,
+      date: '2026-11-03',
+    });
+    await ledger.addIncome({
+      amountMinor: 100,
+      categoryId: 'cat_income_salary',
+      accountId: account.id,
+      date: '2026-11-04',
+    });
+
+    expect(
+      (await ledger.listRecentCategories('expense')).map(
+        (category) => category.id,
+      ),
+    ).toEqual(['cat_fun', shared.id]);
+    expect(
+      (await ledger.listRecentCategories('income')).map(
+        (category) => category.id,
+      ),
+    ).toEqual(['cat_income_salary', shared.id]);
+  });
+
+  it('skips archived, side-mismatched, and missing recent categories', async () => {
+    const { db, ledger, account } = await setup();
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_fun',
+      accountId: account.id,
+      date: '2026-11-01',
+    });
+    await ledger.setCategoryArchived('cat_fun', true);
+    await db.entries.bulkAdd([
+      {
+        id: 'raw-income-expense-category',
+        kind: 'income',
+        date: '2026-11-02',
+        amountMinor: 100,
+        accountId: account.id,
+        categoryId: 'cat_groceries',
+      },
+      {
+        id: 'raw-income-missing-category',
+        kind: 'income',
+        date: '2026-11-03',
+        amountMinor: 100,
+        accountId: account.id,
+        categoryId: 'gone',
+      },
+    ]);
+
+    expect(await ledger.listRecentCategories('expense')).toEqual([]);
+    expect(await ledger.listRecentCategories('income')).toEqual([]);
+  });
+
+  it('drops deleted history and reorders on a corrected date', async () => {
+    const { ledger, account } = await setup();
+    const fun = await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_fun',
+      accountId: account.id,
+      date: '2026-11-01',
+    });
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_health',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    expect(
+      (await ledger.listRecentCategories('expense')).map(
+        (category) => category.id,
+      ),
+    ).toEqual(['cat_health', 'cat_fun']);
+
+    await ledger.updateExpense(fun.id, {
+      amountMinor: 100,
+      categoryId: 'cat_fun',
+      accountId: account.id,
+      date: '2026-11-03',
+    });
+    expect(
+      (await ledger.listRecentCategories('expense')).map(
+        (category) => category.id,
+      ),
+    ).toEqual(['cat_fun', 'cat_health']);
+
+    await ledger.deleteExpense(fun.id);
+    expect(
+      (await ledger.listRecentCategories('expense')).map(
+        (category) => category.id,
+      ),
+    ).toEqual(['cat_health']);
+  });
+
+  it('lists a category once at its newest position and ignores transfers and openings', async () => {
+    const { db, ledger, account } = await setup();
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_fun',
+      accountId: account.id,
+      date: '2026-11-01',
+    });
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_fun',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    await db.entries.bulkAdd([
+      {
+        id: 'transfer',
+        kind: 'transfer',
+        date: '2026-11-03',
+        amountMinor: 100,
+        accountId: account.id,
+        toAccountId: account.id,
+      },
+      {
+        id: 'opening',
+        kind: 'opening',
+        date: '2026-11-04',
+        amountMinor: 100,
+        accountId: account.id,
+      },
+    ]);
+
+    expect(
+      (await ledger.listRecentCategories('expense')).map(
+        (category) => category.id,
+      ),
+    ).toEqual(['cat_fun']);
+    expect(await ledger.listRecentCategories('income')).toEqual([]);
+  });
+
+  it('returns [] with no history', async () => {
+    const { ledger } = await setup();
+
+    expect(await ledger.listRecentCategories('expense')).toEqual([]);
+    expect(await ledger.listRecentCategories('income')).toEqual([]);
+  });
+
+  it('lists missing suggestions in seed order and adds only those', async () => {
+    const { db, ledger } = await setup();
+    for (const id of [
+      'cat_income_salary',
+      'cat_income_freelance',
+      'cat_income_gifts',
+      'cat_income_other',
+    ]) {
+      await db.categories.delete(id);
+    }
+
+    expect(await ledger.listMissingSuggestedCategories()).toEqual([
+      { id: 'cat_income_salary', name: 'Salary', side: 'income' },
+      { id: 'cat_income_freelance', name: 'Freelance', side: 'income' },
+      { id: 'cat_income_gifts', name: 'Gifts', side: 'income' },
+      { id: 'cat_income_other', name: 'Other income', side: 'income' },
+    ]);
+    const added = await ledger.addSuggestedCategories();
+    expect(added.map((category) => category.id)).toEqual([
+      'cat_income_salary',
+      'cat_income_freelance',
+      'cat_income_gifts',
+      'cat_income_other',
+    ]);
+    expect(added.every((category) => category.archived === false)).toBe(true);
+    expect(await ledger.listMissingSuggestedCategories()).toEqual([]);
+    expect(await ledger.addSuggestedCategories()).toEqual([]);
+  });
+
+  it('treats a renamed or archived suggestion as present by id', async () => {
+    const { db, ledger } = await setup();
+    await ledger.updateCategory('cat_income_salary', {
+      name: 'Pay',
+      side: 'income',
+    });
+    await ledger.setCategoryArchived('cat_income_freelance', true);
+
+    expect(await ledger.listMissingSuggestedCategories()).toEqual([]);
+    expect(await ledger.addSuggestedCategories()).toEqual([]);
+    expect(await db.categories.get('cat_income_salary')).toMatchObject({
+      name: 'Pay',
+    });
+    expect((await db.categories.get('cat_income_freelance'))?.archived).toBe(
+      true,
+    );
+  });
+
+  it('skips a suggestion whose name is held on an overlapping side', async () => {
+    const { db, ledger } = await setup();
+    await db.categories.delete('cat_income_salary');
+    await db.categories.add({
+      id: 'cat_user_salary',
+      name: 'Salary',
+      side: 'income',
+      archived: false,
+    });
+
+    expect(
+      (await ledger.listMissingSuggestedCategories()).map(
+        (suggested) => suggested.id,
+      ),
+    ).not.toContain('cat_income_salary');
+    await ledger.addSuggestedCategories();
+    expect(await db.categories.get('cat_income_salary')).toBeUndefined();
+  });
+
+  it('adds a suggestion whose name is held only on the non-overlapping side', async () => {
+    const { db, ledger } = await setup();
+    await db.categories.delete('cat_income_salary');
+    await db.categories.add({
+      id: 'cat_user_salary',
+      name: 'Salary',
+      side: 'expense',
+      archived: false,
+    });
+
+    await ledger.addSuggestedCategories();
+
+    expect(await db.categories.get('cat_income_salary')).toMatchObject({
+      name: 'Salary',
+      side: 'income',
+      archived: false,
+    });
+  });
+
+  it('does not change existing rows and treats an id collision as present', async () => {
+    const { db, ledger } = await setup();
+    await db.categories.delete('cat_income_salary');
+    await db.categories.add({
+      id: 'cat_income_salary',
+      name: 'Pay',
+      side: 'income',
+      archived: true,
+    });
+    const before = await db.categories.get('cat_income_salary');
+
+    expect(await ledger.addSuggestedCategories()).toEqual([]);
+    expect(await db.categories.get('cat_income_salary')).toEqual(before);
+  });
+
+  it('recomputes missing suggestions inside the write transaction', async () => {
+    const { db, ledger } = await setup();
+    await db.categories.delete('cat_income_salary');
+    expect(
+      (await ledger.listMissingSuggestedCategories()).map(
+        (suggested) => suggested.id,
+      ),
+    ).toContain('cat_income_salary');
+
+    await db.categories.add({
+      id: 'cat_user_salary',
+      name: 'Salary',
+      side: 'income',
+      archived: false,
+    });
+    const added = await ledger.addSuggestedCategories();
+
+    expect(added.map((category) => category.id)).not.toContain(
+      'cat_income_salary',
+    );
+    expect(await db.categories.get('cat_income_salary')).toBeUndefined();
+  });
+});
+
+describe('entry side validation', () => {
+  async function setup() {
+    const db = openDatabase();
+    const ledger = createLedger(db);
+    await ledger.initialize();
+    const account = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    return { db, ledger, account };
+  }
+
+  it('rejects an income-only category on an expense and an expense-only category on income', async () => {
+    const { ledger, account } = await setup();
+
+    await expect(
+      ledger.addExpense({
+        amountMinor: 100,
+        categoryId: 'cat_income_salary',
+        accountId: account.id,
+        date: '2026-11-02',
+      }),
+    ).rejects.toMatchObject({ code: 'category-side-mismatch' });
+    await expect(
+      ledger.addIncome({
+        amountMinor: 100,
+        categoryId: 'cat_groceries',
+        accountId: account.id,
+        date: '2026-11-02',
+      }),
+    ).rejects.toMatchObject({ code: 'category-side-mismatch' });
+  });
+
+  it('accepts a both category for either kind', async () => {
+    const { db, ledger, account } = await setup();
+    const shared = await ledger.addCategory({
+      name: 'Shared',
+      side: 'both',
+    });
+
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: shared.id,
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    await ledger.addIncome({
+      amountMinor: 200,
+      categoryId: shared.id,
+      accountId: account.id,
+      date: '2026-11-03',
+    });
+
+    expect(await db.entries.count()).toBe(2);
+  });
+
+  it('keeps the archive check before the side check', async () => {
+    const { ledger, account } = await setup();
+    await ledger.setCategoryArchived('cat_income_salary', true);
+
+    await expect(
+      ledger.addExpense({
+        amountMinor: 100,
+        categoryId: 'cat_income_salary',
+        accountId: account.id,
+        date: '2026-11-02',
+      }),
+    ).rejects.toMatchObject({ code: 'archived-category' });
+    await expect(
+      ledger.addExpense({
+        amountMinor: 100,
+        categoryId: 'cat_missing',
+        accountId: account.id,
+        date: '2026-11-02',
+      }),
+    ).rejects.toMatchObject({ code: 'unknown-category' });
+  });
+
+  it('keeps a stored side-mismatched category on correction and refuses another', async () => {
+    const { db, ledger, account } = await setup();
+    const entry = await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_groceries',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    await ledger.updateCategory('cat_groceries', {
+      name: 'Groceries',
+      side: 'income',
+    });
+    await ledger.updateCategory('cat_fun', {
+      name: 'Fun',
+      side: 'income',
+    });
+
+    const updated = await ledger.updateExpense(entry.id, {
+      amountMinor: 200,
+      categoryId: 'cat_groceries',
+      accountId: account.id,
+      date: '2026-11-03',
+    });
+    expect(updated.categoryId).toBe('cat_groceries');
+
+    await expect(
+      ledger.updateExpense(entry.id, {
+        amountMinor: 200,
+        categoryId: 'cat_fun',
+        accountId: account.id,
+        date: '2026-11-03',
+      }),
+    ).rejects.toMatchObject({ code: 'category-side-mismatch' });
+    expect((await db.entries.get(entry.id))?.categoryId).toBe('cat_groceries');
+  });
+
+  it('has the symmetric income correction cases', async () => {
+    const { ledger, account } = await setup();
+    const entry = await ledger.addIncome({
+      amountMinor: 100,
+      categoryId: 'cat_income_other',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    await ledger.updateCategory('cat_income_other', {
+      name: 'Other income',
+      side: 'expense',
+    });
+
+    const updated = await ledger.updateIncome(entry.id, {
+      amountMinor: 200,
+      categoryId: 'cat_income_other',
+      accountId: account.id,
+      date: '2026-11-03',
+    });
+    expect(updated.categoryId).toBe('cat_income_other');
+
+    await expect(
+      ledger.updateIncome(entry.id, {
+        amountMinor: 200,
+        categoryId: 'cat_groceries',
+        accountId: account.id,
+        date: '2026-11-03',
+      }),
+    ).rejects.toMatchObject({ code: 'category-side-mismatch' });
+  });
+
+  it('keeps an archived stored category and refuses another archived category', async () => {
+    const { db, ledger, account } = await setup();
+    const entry = await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_groceries',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    await ledger.setCategoryArchived('cat_groceries', true);
+    await ledger.setCategoryArchived('cat_fun', true);
+
+    await expect(
+      ledger.updateExpense(entry.id, {
+        amountMinor: 200,
+        categoryId: 'cat_groceries',
+        accountId: account.id,
+        date: '2026-11-02',
+      }),
+    ).resolves.toMatchObject({ categoryId: 'cat_groceries' });
+    await expect(
+      ledger.updateExpense(entry.id, {
+        amountMinor: 200,
+        categoryId: 'cat_fun',
+        accountId: account.id,
+        date: '2026-11-02',
+      }),
+    ).rejects.toMatchObject({ code: 'archived-category' });
+    expect((await db.entries.get(entry.id))?.categoryId).toBe('cat_groceries');
+  });
+
+  it('does not run the category check for transfers or openings', async () => {
+    const { ledger, account } = await setup();
+    const second = await ledger.addAccount({ name: 'Savings', type: 'savings' });
+
+    await expect(
+      ledger.addTransfer({
+        amountMinor: 100,
+        accountId: account.id,
+        toAccountId: second.id,
+        date: '2026-11-02',
+      }),
+    ).resolves.toMatchObject({ kind: 'transfer' });
+    await expect(
+      ledger.setOpeningBalance(account.id, 500),
+    ).resolves.toBeUndefined();
+  });
+
+  it('maps category-side-mismatch to the category field', () => {
+    expect(entryFieldErrors('category-side-mismatch')).toEqual({
+      category: 'That category is not available for this entry. Choose another.',
+    });
+  });
+
+  it('keeps side-changed history in reports and lists', async () => {
+    const { ledger, account } = await setup();
+    const expense = await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: account.id,
+      date: '2026-11-02',
+    });
+    const income = await ledger.addIncome({
+      amountMinor: 5000,
+      categoryId: 'cat_income_other',
+      accountId: account.id,
+      date: '2026-11-03',
+    });
+    const summaryBefore = await ledger.monthSummary('2026-11');
+
+    await ledger.updateCategory('cat_groceries', {
+      name: 'Groceries',
+      side: 'income',
+    });
+    await ledger.updateCategory('cat_income_other', {
+      name: 'Other income',
+      side: 'expense',
+    });
+
+    const summary = await ledger.monthSummary('2026-11');
+    expect(summary).toEqual(summaryBefore);
+    expect(summary.rows).toContainEqual(
+      expect.objectContaining({ categoryId: 'cat_groceries' }),
+    );
+    const entries = await ledger.categoryEntries('2026-11', 'cat_groceries');
+    expect(entries.rows.map((row) => row.id)).toEqual([expense.id]);
+    expect((await ledger.listIncome())[0]).toMatchObject({
+      id: income.id,
+      categoryName: 'Other income',
+    });
+    expect(await ledger.listRecentCategories('expense')).not.toContainEqual(
+      expect.objectContaining({ id: 'cat_groceries' }),
+    );
   });
 });

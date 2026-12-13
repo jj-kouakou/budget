@@ -1,4 +1,5 @@
 import type { Entry, LocalDate } from '../domain/types';
+import { sideOffers } from '../domain/categories';
 import { isValidLocalDate } from '../domain/calendar';
 import type { BudgetDatabase } from './db';
 import { LedgerError } from './ledgerShared';
@@ -32,7 +33,7 @@ export type EntryDraft =
   | OpeningDraft;
 
 export interface EntryWriteOptions {
-  allowArchivedCategoryId?: string;
+  allowStoredCategoryId?: string;
 }
 
 export function requireOpeningAmount(amountMinor: number): void {
@@ -105,10 +106,19 @@ export async function requireEntryFields(
       'That category no longer exists. Choose another.',
     );
   }
-  if (category.archived && category.id !== options?.allowArchivedCategoryId) {
+  const stored = category.id === options?.allowStoredCategoryId;
+  if (category.archived && !stored) {
     throw new LedgerError(
       'archived-category',
       'That category is archived. Choose another.',
+    );
+  }
+  if (!sideOffers(category.side, draft.kind) && !stored) {
+    throw new LedgerError(
+      'category-side-mismatch',
+      `That category is not available for ${
+        draft.kind === 'expense' ? 'expenses' : 'income'
+      }. Choose another.`,
     );
   }
 }

@@ -1,11 +1,14 @@
 import type {
   Account,
   AccountType,
+  CategorizedEntryKind,
   Category,
+  CategorySide,
   Entry,
   LocalDate,
   MonthKey,
   Settings,
+  SuggestedCategory,
 } from '../domain/types';
 import { isValidLocalDate, todayLocalDate } from '../domain/calendar';
 import type { BackupData } from '../domain/backup';
@@ -30,6 +33,16 @@ export interface CategorizedEntryInput {
   categoryId: string;
   accountId: string;
   date: LocalDate;
+}
+
+export interface CategoryInput {
+  name: string;
+  side: CategorySide;
+}
+
+export interface CategoryUsage {
+  expenseEntries: number;
+  incomeEntries: number;
 }
 
 export interface TransferInput {
@@ -107,6 +120,8 @@ export type LedgerErrorCode =
   | 'unsupported-entry-kind'
   | 'duplicate-category-name'
   | 'archived-category'
+  | 'invalid-category-side'
+  | 'category-side-mismatch'
   | 'unknown-to-account'
   | 'same-transfer-account'
   | 'invalid-opening-amount';
@@ -118,6 +133,7 @@ export class LedgerError extends Error {
     readonly code: LedgerErrorCode,
     message: string,
     readonly existingCategoryName?: string,
+    readonly existingCategorySide?: CategorySide,
   ) {
     super(message);
   }
@@ -134,9 +150,13 @@ export interface Ledger {
   ): Promise<void>;
   renameAccount(id: string, name: string): Promise<void>;
   listCategories(): Promise<Category[]>;
-  addCategory(name: string): Promise<Category>;
-  renameCategory(id: string, name: string): Promise<void>;
+  addCategory(input: CategoryInput): Promise<Category>;
+  updateCategory(id: string, input: CategoryInput): Promise<void>;
   setCategoryArchived(id: string, archived: boolean): Promise<void>;
+  listRecentCategories(kind: CategorizedEntryKind): Promise<Category[]>;
+  categoryUsage(id: string): Promise<CategoryUsage>;
+  listMissingSuggestedCategories(): Promise<SuggestedCategory[]>;
+  addSuggestedCategories(): Promise<Category[]>;
   addExpense(input: CategorizedEntryInput): Promise<Entry>;
   updateExpense(id: string, input: CategorizedEntryInput): Promise<Entry>;
   deleteExpense(id: string): Promise<Entry>;

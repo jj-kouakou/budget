@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { todayLocalDate } from '../../domain/calendar';
@@ -27,9 +27,23 @@ async function renderForm() {
   await screen.findByRole('heading', { name: 'Add income' });
 }
 
-async function selectCategory(name: string) {
+async function openAllCategories() {
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name }));
+  await user.click(screen.getByRole('button', { name: 'All categories' }));
+}
+
+async function selectCategory(name: string, side = 'Income') {
+  const user = userEvent.setup();
+  await openAllCategories();
+  await user.click(
+    screen.getByRole('button', { name: `${name}, ${side} category` }),
+  );
+}
+
+function categoryButton(name: string, side = 'Income') {
+  return screen.queryByRole('button', {
+    name: `${name}, ${side} category`,
+  });
 }
 
 function pressedButton(label: string): HTMLElement {
@@ -49,7 +63,7 @@ describe('AddIncomeScreen', () => {
 
     expect(
       screen.getByText(
-        'There is no category to file income under. Add or unarchive one in Categories.',
+        "There is no category available for income. Add an income category, or change a category's side, in Categories.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -67,7 +81,7 @@ describe('AddIncomeScreen', () => {
 
     expect(
       screen.getByText(
-        'There is no category to file income under. Add or unarchive one in Categories.',
+        "There is no category available for income. Add an income category, or change a category's side, in Categories.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -124,7 +138,7 @@ describe('AddIncomeScreen', () => {
 
     await renderForm();
     await user.type(screen.getByLabelText('Amount'), '2400.00');
-    await selectCategory('Other');
+    await selectCategory('Other income');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(async () => {
@@ -133,7 +147,7 @@ describe('AddIncomeScreen', () => {
     expect((await db.entries.toArray())[0]).toMatchObject({
       kind: 'income',
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: todayLocalDate(),
     });
@@ -149,7 +163,7 @@ describe('AddIncomeScreen', () => {
 
     await renderForm();
     await user.type(screen.getByLabelText('Amount'), '12,34');
-    await selectCategory('Other');
+    await selectCategory('Other income');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(async () => {
@@ -164,7 +178,7 @@ describe('AddIncomeScreen', () => {
 
     await renderForm();
     await user.type(screen.getByLabelText('Amount'), '0');
-    await selectCategory('Other');
+    await selectCategory('Other income');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(
@@ -205,7 +219,7 @@ describe('AddIncomeScreen', () => {
 
     await renderForm();
     await user.type(screen.getByLabelText('Amount'), '100');
-    await selectCategory('Other');
+    await selectCategory('Other income');
     await user.clear(screen.getByLabelText('Date'));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -221,7 +235,7 @@ describe('AddIncomeScreen', () => {
 
     await renderForm();
     await user.type(screen.getByLabelText('Amount'), '100');
-    await selectCategory('Other');
+    await selectCategory('Other income');
     fireEvent.change(screen.getByLabelText('Date'), {
       target: { value: '2025-01-15' },
     });
@@ -239,7 +253,7 @@ describe('AddIncomeScreen', () => {
 
     await renderForm();
     await user.type(screen.getByLabelText('Amount'), '100');
-    await selectCategory('Other');
+    await selectCategory('Other income');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(async () => {
@@ -248,13 +262,12 @@ describe('AddIncomeScreen', () => {
   });
 
   it('writes once on a rapid double submit and disables Save', async () => {
+    const user = userEvent.setup();
     await ledger.addAccount({ name: 'Checking', type: 'checking' });
 
     await renderForm();
-    fireEvent.change(screen.getByLabelText('Amount'), {
-      target: { value: '100' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Other' }));
+    await user.type(screen.getByLabelText('Amount'), '100');
+    await selectCategory('Other income');
 
     const form = screen.getByRole('button', { name: 'Save' })
       .closest('form')!;
@@ -276,7 +289,12 @@ describe('AddIncomeScreen', () => {
 
     await renderForm();
     await user.type(screen.getByLabelText('Amount'), '100');
-    await selectCategory('Other');
+    await selectCategory('Other income');
+    await user.click(
+      screen.getByRole('button', {
+        name: accountWithTypeLabel('Checking', 'checking'),
+      }),
+    );
     await db.accounts.delete(checking.id);
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -292,8 +310,8 @@ describe('AddIncomeScreen', () => {
 
     await renderForm();
     await user.type(screen.getByLabelText('Amount'), '100');
-    await selectCategory('Other');
-    await db.categories.delete('cat_other');
+    await selectCategory('Other income');
+    await db.categories.delete('cat_income_other');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(
@@ -304,16 +322,13 @@ describe('AddIncomeScreen', () => {
 
   it('does not offer archived categories', async () => {
     await ledger.addAccount({ name: 'Checking', type: 'checking' });
-    await ledger.setCategoryArchived('cat_other', true);
+    await ledger.setCategoryArchived('cat_income_other', true);
 
     await renderForm();
+    await openAllCategories();
 
-    expect(
-      screen.queryByRole('button', { name: 'Other' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Groceries' }),
-    ).toBeInTheDocument();
+    expect(categoryButton('Other income')).not.toBeInTheDocument();
+    expect(categoryButton('Salary')).toBeInTheDocument();
   });
 
   it('cancels back to the list without writing', async () => {
@@ -332,18 +347,15 @@ describe('AddIncomeScreen', () => {
     await ledger.addAccount({ name: 'Checking', type: 'checking' });
     await db.settings.update('app', {
       lastExpenseCategoryId: 'cat_groceries',
-      lastIncomeCategoryId: 'cat_other',
+      lastIncomeCategoryId: 'cat_income_other',
     });
 
     await renderForm();
 
-    expect(screen.getByRole('button', { name: 'Other' })).toHaveAttribute(
+    expect(categoryButton('Other income')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(
-      screen.getByRole('button', { name: 'Groceries' }),
-    ).toHaveAttribute('aria-pressed', 'false');
 
     await user.type(screen.getByLabelText('Amount'), '2400.00');
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -374,9 +386,55 @@ describe('AddIncomeScreen', () => {
       screen.getByText('Choose a category · Checking · Checking · Today'),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Other' }));
+    await selectCategory('Other income');
     expect(
-      screen.getByText('Other · Checking · Checking · Today'),
+      screen.getByText('Other income · Checking · Checking · Today'),
     ).toBeInTheDocument();
+  });
+
+  it('offers income and both categories, never expense-only', async () => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    await ledger.addCategory({ name: 'Shared', side: 'both' });
+
+    await renderForm();
+    await openAllCategories();
+
+    const list = screen.getByRole('group', { name: 'All categories' });
+    const ids = within(list)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('data-category-id'));
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'cat_income_salary',
+        'cat_income_freelance',
+        'cat_income_gifts',
+        'cat_income_other',
+      ]),
+    );
+    expect(ids).not.toContain('cat_groceries');
+    expect(ids).not.toContain('cat_other');
+    expect(
+      within(list).getByRole('button', {
+        name: 'Shared, Both category',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the fresh income set in the All categories list', async () => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    await renderForm();
+    await openAllCategories();
+
+    const list = screen.getByRole('group', { name: 'All categories' });
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([
+      'FreelanceIncome',
+      'GiftsIncome',
+      'Other incomeIncome',
+      'SalaryIncome',
+    ]);
   });
 });

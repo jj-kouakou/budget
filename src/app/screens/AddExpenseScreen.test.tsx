@@ -34,9 +34,23 @@ async function renderForm() {
   await screen.findByLabelText('Amount');
 }
 
-async function selectCategory(name: string) {
+async function openAllCategories() {
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name }));
+  await user.click(screen.getByRole('button', { name: 'All categories' }));
+}
+
+async function selectCategory(name: string, side = 'Expenses') {
+  const user = userEvent.setup();
+  await openAllCategories();
+  await user.click(
+    screen.getByRole('button', { name: `${name}, ${side} category` }),
+  );
+}
+
+function categoryButton(name: string, side = 'Expenses') {
+  return screen.queryByRole('button', {
+    name: `${name}, ${side} category`,
+  });
 }
 
 describe('AddExpenseScreen', () => {
@@ -45,7 +59,7 @@ describe('AddExpenseScreen', () => {
     await renderForm();
 
     await user.type(screen.getByLabelText('Amount'), '12.34');
-    await user.click(screen.getByRole('button', { name: 'Groceries' }));
+    await selectCategory('Groceries');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(async () => {
@@ -208,12 +222,10 @@ describe('AddExpenseScreen', () => {
     await db.categories.update('cat_groceries', { archived: true });
     await renderForm();
 
-    expect(
-      screen.queryByRole('button', { name: 'Groceries' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Eating out' }),
-    ).toBeInTheDocument();
+    await openAllCategories();
+
+    expect(categoryButton('Groceries')).not.toBeInTheDocument();
+    expect(categoryButton('Eating out')).toBeInTheDocument();
   });
 
   it('renders the zero-account gate before the no-active-category state', async () => {
@@ -227,7 +239,7 @@ describe('AddExpenseScreen', () => {
     ).toBeInTheDocument();
     expect(
       screen.queryByText(
-        'There is no category to file this expense under. Add or unarchive one in Categories.',
+        "There is no category available for expenses. Add an expense category, or change a category's side, in Categories.",
       ),
     ).not.toBeInTheDocument();
   });
@@ -239,7 +251,7 @@ describe('AddExpenseScreen', () => {
 
     expect(
       await screen.findByText(
-        'There is no category to file this expense under. Add or unarchive one in Categories.',
+        "There is no category available for expenses. Add an expense category, or change a category's side, in Categories.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText('Amount')).not.toBeInTheDocument();
@@ -262,7 +274,7 @@ describe('AddExpenseScreen', () => {
 
     expect(
       await screen.findByText(
-        'There is no category to file this expense under. Add or unarchive one in Categories.',
+        "There is no category available for expenses. Add an expense category, or change a category's side, in Categories.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText('Amount')).not.toBeInTheDocument();
@@ -280,9 +292,7 @@ describe('AddExpenseScreen', () => {
 
     await db.categories.update('cat_groceries', { archived: true });
     await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Groceries' }),
-      ).not.toBeInTheDocument(),
+      expect(categoryButton('Groceries')).not.toBeInTheDocument(),
     );
     fireEvent.submit(
       screen.getByRole('button', { name: 'Save' }).closest(
@@ -303,7 +313,7 @@ describe('AddExpenseScreen', () => {
 
     await renderForm();
 
-    expect(screen.getByRole('button', { name: 'Groceries' })).toHaveAttribute(
+    expect(categoryButton('Groceries')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -359,7 +369,7 @@ describe('AddExpenseScreen', () => {
     await renderForm();
 
     await user.type(screen.getByLabelText('Amount'), '12.34');
-    await user.click(screen.getByRole('button', { name: 'Groceries' }));
+    await selectCategory('Groceries');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(async () => {
@@ -379,12 +389,15 @@ describe('AddExpenseScreen', () => {
   it('summarizes the chosen category, account, and date', async () => {
     const user = userEvent.setup();
     await renderForm();
+    await user.click(
+      screen.getByRole('button', { name: 'Checking · Checking' }),
+    );
 
     expect(
       screen.getByText('Choose a category · Checking · Checking · Today'),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Groceries' }));
+    await selectCategory('Groceries');
     expect(
       screen.getByText('Groceries · Checking · Checking · Today'),
     ).toBeInTheDocument();
@@ -402,5 +415,172 @@ describe('AddExpenseScreen', () => {
     expect(
       screen.getByText('Groceries · Visa · Credit card · 2026-11-02'),
     ).toBeInTheDocument();
+  });
+
+  it('offers expense and both categories, never income-only', async () => {
+    await ledger.addCategory({ name: 'Shared', side: 'both' });
+    await renderForm();
+
+    await openAllCategories();
+
+    expect(categoryButton('Groceries')).toBeInTheDocument();
+    expect(categoryButton('Shared', 'Both')).toBeInTheDocument();
+    expect(categoryButton('Salary', 'Income')).not.toBeInTheDocument();
+  });
+
+  it('shows at most five recent categories, newest first', async () => {
+    const checking = (await ledger.listAccounts())[0]!;
+    const used = [
+      ['cat_fun', '2026-11-01'],
+      ['cat_health', '2026-11-02'],
+      ['cat_shopping', '2026-11-03'],
+      ['cat_bills', '2026-11-04'],
+      ['cat_housing', '2026-11-05'],
+      ['cat_groceries', '2026-11-06'],
+    ] as const;
+    for (const [categoryId, date] of used) {
+      await ledger.addExpense({
+        amountMinor: 100,
+        categoryId,
+        accountId: checking.id,
+        date,
+      });
+    }
+
+    await renderForm();
+
+    const recent = screen.getByRole('group', { name: 'Recent' });
+    expect(
+      within(recent)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('data-category-id')),
+    ).toEqual([
+      'cat_groceries',
+      'cat_housing',
+      'cat_bills',
+      'cat_shopping',
+      'cat_health',
+    ]);
+  });
+
+  it('shows the full active expense and both list under All categories', async () => {
+    await ledger.addCategory({ name: 'Shared', side: 'both' });
+    await db.categories.update('cat_fun', { archived: true });
+    await renderForm();
+
+    await openAllCategories();
+
+    const list = screen.getByRole('group', { name: 'All categories' });
+    const ids = within(list)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('data-category-id'));
+    expect(ids).toContain('cat_groceries');
+    expect(ids).toContain('cat_other');
+    expect(ids).not.toContain('cat_fun');
+    expect(ids).not.toContain('cat_income_salary');
+    expect(ids).not.toContain('cat_income_other');
+  });
+
+  it('renders a selected category that is not recent above Recent', async () => {
+    const checking = (await ledger.listAccounts())[0]!;
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    await db.settings.update('app', {
+      lastExpenseCategoryId: 'cat_fun',
+    });
+
+    await renderForm();
+
+    expect(categoryButton('Fun')).toHaveAttribute('aria-pressed', 'true');
+    expect(categoryButton('Groceries')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
+  it('hides All categories when every available category is already shown', async () => {
+    const checking = (await ledger.listAccounts())[0]!;
+    await db.categories.toCollection().modify({ archived: true });
+    await db.categories.update('cat_groceries', { archived: false });
+    await db.categories.update('cat_fun', { archived: false });
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_fun',
+      accountId: checking.id,
+      date: '2026-11-03',
+    });
+
+    await renderForm();
+
+    expect(
+      screen.queryByRole('button', { name: 'All categories' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('saves the id chosen from a recent chip', async () => {
+    const user = userEvent.setup();
+    const checking = (await ledger.listAccounts())[0]!;
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_fun',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-03',
+    });
+
+    await renderForm();
+    await user.type(screen.getByLabelText('Amount'), '10');
+    await user.click(categoryButton('Fun')!);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(async () => {
+      expect(await db.entries.count()).toBe(3);
+    });
+    expect(
+      (await db.entries.toArray()).find(
+        (entry) => entry.amountMinor === 1000,
+      )?.categoryId,
+    ).toBe('cat_fun');
+  });
+
+  it('moves focus when opening, escaping, and selecting', async () => {
+    const user = userEvent.setup();
+    await db.settings.update('app', {
+      lastExpenseCategoryId: 'cat_groceries',
+    });
+    await renderForm();
+
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+    expect(
+      within(screen.getByRole('group', { name: 'All categories' })).getByRole(
+        'button',
+        { name: 'Groceries, Expenses category' },
+      ),
+    ).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'All categories' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+    await user.click(categoryButton('Eating out')!);
+    expect(categoryButton('Eating out')).toHaveFocus();
+    expect(
+      screen.queryByRole('group', { name: 'All categories' }),
+    ).not.toBeInTheDocument();
   });
 });

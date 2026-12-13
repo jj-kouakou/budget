@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { monthOf, todayLocalDate } from '../../domain/calendar';
@@ -37,6 +37,20 @@ async function addExpense(
   });
 }
 
+async function selectCategory(
+  name: string,
+  side = 'Expenses',
+  user = userEvent.setup(),
+) {
+  await user.click(screen.getByRole('button', { name: 'All categories' }));
+  await user.click(
+    within(screen.getByRole('group', { name: 'All categories' })).getByRole(
+      'button',
+      { name: `${name}, ${side} category` },
+    ),
+  );
+}
+
 async function openFromCategoryList(amountLabel: RegExp) {
   window.location.hash = '#/category?m=2026-11&c=cat_groceries';
   render(<App ledger={ledger} />);
@@ -54,10 +68,11 @@ describe('EntryEditorScreen', () => {
 
     expect(screen.getByLabelText('Amount')).toHaveValue('45.00');
     expect(screen.getByLabelText('Date')).toHaveValue('2026-11-02');
-    expect(screen.getByRole('button', { name: 'Groceries' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(
+      screen.getByRole('button', {
+        name: 'Groceries, Expenses category',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
     expect(
       screen.getByRole('button', { name: 'Checking · Checking' }),
     ).toHaveAttribute('aria-pressed', 'true');
@@ -128,7 +143,7 @@ describe('EntryEditorScreen', () => {
       /45\.00 on 2026-11-02, Checking/,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Transport' }));
+    await selectCategory('Transport', 'Expenses', user);
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
@@ -253,7 +268,7 @@ describe('EntryEditorScreen', () => {
     expect(await db.entries.get('entry-orphan')).toEqual(orphan);
     expect(window.location.hash).toBe('#/entry/entry-orphan');
 
-    await user.click(screen.getByRole('button', { name: 'Groceries' }));
+    await selectCategory('Groceries', 'Expenses', user);
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() =>
@@ -289,7 +304,7 @@ describe('EntryEditorScreen', () => {
     const user = userEvent.setup();
 
     const option = await screen.findByRole('button', {
-      name: 'Groceries (archived)',
+      name: 'Groceries (archived), Expenses category',
     });
     expect(option).toHaveAttribute('aria-pressed', 'true');
     expect(
@@ -318,11 +333,17 @@ describe('EntryEditorScreen', () => {
     render(<App ledger={ledger} />);
 
     await screen.findByRole('heading', { name: 'Correct expense' });
+    await userEvent.setup().click(
+      screen.getByRole('button', { name: 'All categories' }),
+    );
     expect(
-      screen.queryByRole('button', { name: 'Fun' }),
+      screen.queryByRole('button', { name: 'Fun, Expenses category' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Groceries' }),
+      within(screen.getByRole('group', { name: 'All categories' })).getByRole(
+        'button',
+        { name: 'Groceries, Expenses category' },
+      ),
     ).toBeInTheDocument();
   });
 
@@ -333,11 +354,11 @@ describe('EntryEditorScreen', () => {
     const user = userEvent.setup();
     await screen.findByRole('heading', { name: 'Correct expense' });
 
-    await user.click(screen.getByRole('button', { name: 'Fun' }));
+    await selectCategory('Fun', 'Expenses', user);
     await db.categories.update('cat_fun', { archived: true });
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: 'Fun' }),
+        screen.queryByRole('button', { name: 'Fun, Expenses category' }),
       ).not.toBeInTheDocument(),
     );
 
@@ -501,7 +522,7 @@ describe('EntryEditorScreen removal', () => {
 
     await user.clear(screen.getByLabelText('Amount'));
     await user.type(screen.getByLabelText('Amount'), '99.00');
-    await user.click(screen.getByRole('button', { name: 'Transport' }));
+    await selectCategory('Transport', 'Expenses', user);
     fireEvent.change(screen.getByLabelText('Date'), {
       target: { value: '2026-12-01' },
     });
@@ -545,5 +566,180 @@ describe('EntryEditorScreen removal', () => {
       await screen.findByRole('heading', { name: 'Entry not found' }),
     ).toBeInTheDocument();
     expect(window.location.hash).toBe(url);
+  });
+});
+
+describe('EntryEditorScreen stored categories', () => {
+  it('shows and saves a stored category that is now income-only', async () => {
+    const entry = await addExpense(4500, 'cat_groceries', '2026-11-02');
+    await ledger.updateCategory('cat_groceries', {
+      name: 'Groceries',
+      side: 'income',
+    });
+    window.location.hash = `#/entry/${entry.id}`;
+    render(<App ledger={ledger} />);
+    const user = userEvent.setup();
+
+    const selected = await screen.findByRole('button', {
+      name: 'Groceries, Income category',
+    });
+    expect(selected).toHaveAttribute('aria-pressed', 'true');
+
+    await user.clear(screen.getByLabelText('Amount'));
+    await user.type(screen.getByLabelText('Amount'), '40.00');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(
+        '#/category?m=2026-11&c=cat_groceries',
+      ),
+    );
+    expect(await db.entries.get(entry.id)).toMatchObject({
+      amountMinor: 4000,
+      categoryId: 'cat_groceries',
+    });
+  });
+
+  it('includes the stored side-mismatched category in All categories and excludes other archived rows', async () => {
+    const entry = await addExpense(4500, 'cat_groceries', '2026-11-02');
+    await ledger.updateCategory('cat_groceries', {
+      name: 'Groceries',
+      side: 'income',
+    });
+    await db.categories.update('cat_fun', { archived: true });
+    window.location.hash = `#/entry/${entry.id}`;
+    render(<App ledger={ledger} />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Correct expense' });
+
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+
+    const list = screen.getByRole('group', { name: 'All categories' });
+    expect(
+      within(list).getByRole('button', {
+        name: 'Groceries, Income category',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(list).queryByRole('button', {
+        name: 'Fun, Expenses category',
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('refuses switching to another category that became side-mismatched', async () => {
+    const entry = await addExpense(4500, 'cat_groceries', '2026-11-02');
+    window.location.hash = `#/entry/${entry.id}`;
+    render(<App ledger={ledger} />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Correct expense' });
+
+    await selectCategory('Fun', 'Expenses', user);
+    await ledger.updateCategory('cat_fun', {
+      name: 'Fun',
+      side: 'income',
+    });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(
+      await screen.findByText(
+        'That category is not available for this entry. Choose another.',
+      ),
+    ).toBeInTheDocument();
+    expect(await db.entries.get(entry.id)).toMatchObject({
+      amountMinor: 4500,
+      categoryId: 'cat_groceries',
+    });
+  });
+
+  it('keeps an archived stored category and refuses another archived category', async () => {
+    const entry = await addExpense(4500, 'cat_groceries', '2026-11-02');
+    await db.categories.update('cat_groceries', { archived: true });
+    window.location.hash = `#/entry/${entry.id}`;
+    render(<App ledger={ledger} />);
+    const user = userEvent.setup();
+
+    const selected = await screen.findByRole('button', {
+      name: 'Groceries (archived), Expenses category',
+    });
+    expect(selected).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(window.location.hash).toBe(
+        '#/category?m=2026-11&c=cat_groceries',
+      ),
+    );
+
+    window.location.hash = `#/entry/${entry.id}`;
+    cleanup();
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Correct expense' });
+    const secondUser = userEvent.setup();
+    await selectCategory('Fun', 'Expenses', secondUser);
+    await db.categories.update('cat_fun', { archived: true });
+    await secondUser.click(
+      screen.getByRole('button', { name: 'Save changes' }),
+    );
+
+    expect(
+      await screen.findByText('That category is archived. Choose another.'),
+    ).toBeInTheDocument();
+    expect((await db.entries.get(entry.id))?.categoryId).toBe('cat_groceries');
+  });
+
+  it('shows recents for the entry kind only', async () => {
+    await ledger.addExpense({
+      amountMinor: 100,
+      categoryId: 'cat_fun',
+      accountId: checking.id,
+      date: '2026-11-01',
+    });
+    await ledger.addIncome({
+      amountMinor: 100,
+      categoryId: 'cat_income_salary',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    const entry = await addExpense(4500, 'cat_groceries', '2026-11-03');
+    window.location.hash = `#/entry/${entry.id}`;
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Correct expense' });
+
+    const recent = screen.getByRole('group', { name: 'Recent' });
+    const ids = within(recent)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('data-category-id'));
+    expect(ids).toEqual(['cat_groceries', 'cat_fun']);
+    expect(ids).not.toContain('cat_income_salary');
+  });
+
+  it('moves focus when opening, escaping, and selecting in correction', async () => {
+    const entry = await addExpense(4500, 'cat_groceries', '2026-11-02');
+    window.location.hash = `#/entry/${entry.id}`;
+    render(<App ledger={ledger} />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Correct expense' });
+
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+    expect(
+      within(screen.getByRole('group', { name: 'All categories' })).getByRole(
+        'button',
+        { name: 'Groceries, Expenses category' },
+      ),
+    ).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'All categories' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+    await user.click(
+      within(screen.getByRole('group', { name: 'All categories' })).getByRole(
+        'button',
+        { name: 'Fun, Expenses category' },
+      ),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Fun, Expenses category' }),
+    ).toHaveFocus();
   });
 });

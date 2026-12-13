@@ -1,13 +1,17 @@
-import type { Category } from '../domain/types';
+import type { SuggestedCategory } from '../domain/types';
 
-export const STARTER_CATEGORIES: readonly Category[] = [
-  { id: 'cat_groceries', name: 'Groceries', archived: false },
-  { id: 'cat_eating_out', name: 'Eating out', archived: false },
-  { id: 'cat_transport', name: 'Transport', archived: false },
-  { id: 'cat_housing', name: 'Housing', archived: false },
-  { id: 'cat_bills', name: 'Bills', archived: false },
-  { id: 'cat_shopping', name: 'Shopping', archived: false },
-  { id: 'cat_health', name: 'Health', archived: false },
-  { id: 'cat_fun', name: 'Fun', archived: false },
-  { id: 'cat_other', name: 'Other', archived: false },
+export const SUGGESTED_CATEGORIES: readonly SuggestedCategory[] = [
+  { id: 'cat_groceries', name: 'Groceries', side: 'expense' },
+  { id: 'cat_eating_out', name: 'Eating out', side: 'expense' },
+  { id: 'cat_transport', name: 'Transport', side: 'expense' },
+  { id: 'cat_housing', name: 'Housing', side: 'expense' },
+  { id: 'cat_bills', name: 'Bills', side: 'expense' },
+  { id: 'cat_shopping', name: 'Shopping', side: 'expense' },
+  { id: 'cat_health', name: 'Health', side: 'expense' },
+  { id: 'cat_fun', name: 'Fun', side: 'expense' },
+  { id: 'cat_other', name: 'Other', side: 'expense' },
+  { id: 'cat_income_salary', name: 'Salary', side: 'income' },
+  { id: 'cat_income_freelance', name: 'Freelance', side: 'income' },
+  { id: 'cat_income_gifts', name: 'Gifts', side: 'income' },
+  { id: 'cat_income_other', name: 'Other income', side: 'income' },
 ];

@@ -40,7 +40,7 @@ function money(amountMinor: number): string {
 async function addIncome(
   amountMinor: number,
   date = '2026-11-02',
-  categoryId = 'cat_other',
+  categoryId = 'cat_income_other',
   accountId = checking.id,
 ) {
   return ledger.addIncome({
@@ -72,19 +72,19 @@ describe('IncomeScreen', () => {
 
   it('renders rows in ledger order with all four fields', async () => {
     await addIncome(240000, '2026-11-02');
-    await addIncome(50000, '2025-01-15', 'cat_groceries', visa.id);
+    await addIncome(50000, '2025-01-15', 'cat_income_salary', visa.id);
 
     await renderList();
 
     const rows = screen.getAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent('Other');
+    expect(rows[0]).toHaveTextContent('Other income');
     expect(rows[0]).toHaveTextContent(money(240000));
     expect(rows[0]).toHaveTextContent(
       accountWithTypeLabel('Checking', 'checking'),
     );
     expect(rows[0]).toHaveTextContent('2026-11-02');
-    expect(rows[1]).toHaveTextContent('Groceries');
+    expect(rows[1]).toHaveTextContent('Salary');
     expect(rows[1]).toHaveTextContent(money(50000));
     expect(rows[1]).toHaveTextContent('Visa');
     expect(rows[1]).toHaveTextContent('2025-01-15');
@@ -97,7 +97,7 @@ describe('IncomeScreen', () => {
 
     expect(
       screen.getByRole('button', {
-        name: `Income: Other, ${money(240000)}, ${accountWithTypeLabel('Checking', 'checking')}, 2026-11-02`,
+        name: `Income: Other income, ${money(240000)}, ${accountWithTypeLabel('Checking', 'checking')}, 2026-11-02`,
       }),
     ).toBeInTheDocument();
   });
@@ -108,7 +108,7 @@ describe('IncomeScreen', () => {
 
     await renderList();
     await user.click(
-      screen.getByRole('button', { name: /^Income: Other/ }),
+      screen.getByRole('button', { name: /^Income: Other income/ }),
     );
 
     expect(window.location.hash).toBe(`#/entry/${entry.id}`);
@@ -164,11 +164,14 @@ describe('IncomeScreen', () => {
     await addIncome(240000);
 
     await renderList();
-    await ledger.renameCategory('cat_other', 'Salary');
+    await ledger.updateCategory('cat_income_other', {
+      name: 'Wages',
+      side: 'income',
+    });
     await ledger.renameAccount(checking.id, 'Everyday');
 
     await waitFor(() =>
-      expect(screen.getByText('Salary')).toBeInTheDocument(),
+      expect(screen.getByText('Wages')).toBeInTheDocument(),
     );
     await waitFor(() =>
       expect(
@@ -183,7 +186,7 @@ describe('IncomeScreen', () => {
     await renderList();
     await ledger.updateIncome(entry.id, {
       amountMinor: 500000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-11-05',
     });

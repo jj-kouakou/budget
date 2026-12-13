@@ -1,10 +1,12 @@
-import type { Account, Category } from '../domain/types';
+import type { Account, CategorizedEntryKind, Category } from '../domain/types';
+import { CategoryPicker } from './categoryPicker';
 import { ChoiceGroup } from './choiceGroup';
 import type { EntryFieldErrors } from './entryFieldErrors';
 import { accountWithTypeLabel } from './labels';
 
 export function CategorizedEntryFields({
   idPrefix,
+  kind,
   amountText,
   onAmountChange,
   categoryId,
@@ -15,12 +17,13 @@ export function CategorizedEntryFields({
   onDateChange,
   accounts,
   categories,
-  archivedCategoryId,
+  recentCategories,
   autoFocusAmount,
   errors,
   onClearError,
 }: {
   idPrefix: 'expense' | 'entry' | 'income';
+  kind: CategorizedEntryKind;
   amountText: string;
   onAmountChange: (value: string) => void;
   categoryId: string | null;
@@ -31,7 +34,7 @@ export function CategorizedEntryFields({
   onDateChange: (value: string) => void;
   accounts: Account[];
   categories: Category[];
-  archivedCategoryId?: string;
+  recentCategories: Category[];
   autoFocusAmount?: boolean;
   errors: EntryFieldErrors;
   onClearError: (field: keyof EntryFieldErrors) => void;
@@ -62,15 +65,11 @@ export function CategorizedEntryFields({
         ) : null}
       </div>
 
-      <ChoiceGroup
-        legend="Category"
-        options={categories.map((category) => ({
-          id: category.id,
-          label:
-            category.archived && category.id === archivedCategoryId
-              ? `${category.name} (archived)`
-              : category.name,
-        }))}
+      <CategoryPicker
+        idPrefix={idPrefix}
+        kind={kind}
+        categories={categories}
+        recentCategories={recentCategories}
         selectedId={categoryId}
         errorId={errors.category ? `${idPrefix}-category-error` : undefined}
         error={errors.category}

@@ -1,8 +1,14 @@
 import type { Account, Category, Entry } from './types';
+import {
+  collectCategoryUse,
+  inferCategorySide,
+  isCategorySide,
+  isOriginalStarterCategory,
+} from './categories';
 import { isValidLocalDate } from './calendar';
 
 export const BACKUP_FORMAT = 'budget-backup';
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 2;
 
 export interface BackupSettings {
   currency: string;
@@ -92,15 +98,49 @@ function parseCategory(value: unknown): Category {
   if (!isObject(value)) {
     fail('damaged');
   }
-  const { id, name, archived } = value;
+  const { id, name, side, archived } = value;
   if (!isNonEmptyString(id) || !isNonEmptyString(name)) {
+    fail('damaged');
+  }
+  if (!isCategorySide(side)) {
     fail('damaged');
   }
   if (typeof archived !== 'boolean') {
     fail('damaged');
   }
-  return { id, name, archived };
+  return { id, name, side, archived };
 }
+
+function migrateV1ToV2(data: unknown): unknown {
+  if (!isObject(data)) {
+    return data;
+  }
+  if (!Array.isArray(data.entries) || !Array.isArray(data.categories)) {
+    return data;
+  }
+  const use = collectCategoryUse(data.entries.filter(isObject));
+  const categories = data.categories.map((value) => {
+    if (!isObject(value)) {
+      return value;
+    }
+    if (isCategorySide(value.side)) {
+      return value;
+    }
+    if (typeof value.id !== 'string') {
+      return value;
+    }
+    return {
+      ...value,
+      side: inferCategorySide(
+        use.get(value.id),
+        isOriginalStarterCategory(value.id),
+      ),
+    };
+  });
+  return { ...data, categories };
+}
+
+MIGRATIONS[1] = migrateV1ToV2;
 
 function parseEntry(value: unknown): Entry {
   if (!isObject(value)) {

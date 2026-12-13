@@ -7,7 +7,7 @@ export function ChoiceGroup({
   onSelect,
 }: {
   legend: string;
-  options: { id: string; label: string }[];
+  options: readonly { id: string; label: string }[];
   selectedId: string | null;
   errorId?: string;
   error?: string;

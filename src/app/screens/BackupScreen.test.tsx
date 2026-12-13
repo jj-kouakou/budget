@@ -325,7 +325,9 @@ function backupData(overrides: Partial<BackupData> = {}): BackupData {
         createdAt: '2026-11-01T12:00:00.000Z',
       },
     ],
-    categories: [{ id: 'cat_food', name: 'Food', archived: false }],
+    categories: [
+      { id: 'cat_food', name: 'Food', side: 'expense', archived: false },
+    ],
     entries: [
       {
         id: 'entry-restored-1',

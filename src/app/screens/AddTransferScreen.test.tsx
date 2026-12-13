@@ -21,6 +21,12 @@ beforeEach(async () => {
   await ledger.initialize();
   checking = await ledger.addAccount({ name: 'Checking', type: 'checking' });
   visa = await ledger.addAccount({ name: 'Visa', type: 'credit' });
+  await db.accounts.update(checking.id, {
+    createdAt: '2026-11-01T12:00:00.000Z',
+  });
+  await db.accounts.update(visa.id, {
+    createdAt: '2026-11-02T12:00:00.000Z',
+  });
 });
 
 afterEach(async () => {

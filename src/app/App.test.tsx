@@ -261,7 +261,9 @@ function restoredData(withAccounts: boolean): BackupData {
           },
         ]
       : [],
-    categories: [{ id: 'cat_food', name: 'Food', archived: false }],
+    categories: [
+      { id: 'cat_food', name: 'Food', side: 'expense', archived: false },
+    ],
     entries: withAccounts
       ? [
           {
@@ -396,7 +398,7 @@ describe('App backup and restore', () => {
     });
     const entry = await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-11-02',
     });
@@ -443,7 +445,7 @@ describe('App backup and restore', () => {
     });
     const entry = await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: '2026-11-02',
     });
@@ -792,7 +794,10 @@ describe('Slice 09 acceptance', () => {
 
     await screen.findByRole('heading', { name: 'Add expense' });
     await user.type(screen.getByLabelText('Amount'), '12.34');
-    await user.click(screen.getByRole('button', { name: 'Groceries' }));
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Groceries, Expenses category' }),
+    );
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(
@@ -891,7 +896,7 @@ describe('Slice 09 acceptance', () => {
     });
     await ledger.addIncome({
       amountMinor: 240000,
-      categoryId: 'cat_other',
+      categoryId: 'cat_income_other',
       accountId: checking.id,
       date: todayLocalDate(),
     });

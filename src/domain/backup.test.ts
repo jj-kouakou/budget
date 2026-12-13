@@ -30,8 +30,8 @@ function makeData(): BackupData {
     },
   ];
   const categories: Category[] = [
-    { id: 'cat_transport', name: 'Transport', archived: false },
-    { id: 'cat_groceries', name: 'Groceries', archived: true },
+    { id: 'cat_transport', name: 'Transport', side: 'expense', archived: false },
+    { id: 'cat_groceries', name: 'Groceries', side: 'expense', archived: true },
   ];
   const entries: Entry[] = [
     {
@@ -100,7 +100,13 @@ function validAccount(overrides: Record<string, unknown> = {}) {
 }
 
 function validCategory(overrides: Record<string, unknown> = {}) {
-  return { id: 'cat_groceries', name: 'Groceries', archived: false, ...overrides };
+  return {
+    id: 'cat_groceries',
+    name: 'Groceries',
+    side: 'expense',
+    archived: false,
+    ...overrides,
+  };
 }
 
 function validEntry(overrides: Record<string, unknown> = {}) {
@@ -133,7 +139,7 @@ describe('createBackupFile and serializeBackup', () => {
 
     expect(parsed).toEqual({
       format: BACKUP_FORMAT,
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: '2026-11-10T19:42:11.000Z',
       data: {
         accounts: [
@@ -151,8 +157,8 @@ describe('createBackupFile and serializeBackup', () => {
           },
         ],
         categories: [
-          { id: 'cat_groceries', name: 'Groceries', archived: true },
-          { id: 'cat_transport', name: 'Transport', archived: false },
+          { id: 'cat_groceries', name: 'Groceries', side: 'expense', archived: true },
+          { id: 'cat_transport', name: 'Transport', side: 'expense', archived: false },
         ],
         entries: [
           {
@@ -284,7 +290,7 @@ describe('parseBackupFile refusals', () => {
   });
 
   it('rejects a newer schemaVersion as newer-version', () => {
-    expectCode(() => parseJson(envelope({ schemaVersion: 2 })), 'newer-version');
+    expectCode(() => parseJson(envelope({ schemaVersion: 3 })), 'newer-version');
   });
 
   it('rejects a bad exportedAt as damaged', () => {
@@ -332,6 +338,8 @@ describe('parseBackupFile row validation', () => {
     ['category id missing', { categories: [validCategory({ id: '' })] }, 'damaged'],
     ['category name not a string', { categories: [validCategory({ name: 2 })] }, 'damaged'],
     ['category archived not boolean', { categories: [validCategory({ archived: 'no' })] }, 'damaged'],
+    ['category side missing', { categories: [validCategory({ side: undefined })] }, 'damaged'],
+    ['category side unknown', { categories: [validCategory({ side: 'refund' })] }, 'damaged'],
     ['entry id missing', { entries: [validEntry({ id: '' })] }, 'damaged'],
     ['entry kind unknown', { entries: [validEntry({ kind: 'refund' })] }, 'damaged'],
     ['entry date invalid', { entries: [validEntry({ date: '2026-02-30' })] }, 'damaged'],
@@ -415,6 +423,122 @@ describe('parseBackupFile row validation', () => {
     );
 
     expect('categoryId' in parsed.data.entries[0]!).toBe(false);
+  });
+});
+
+describe('v1 to v2 migration', () => {
+  function v1Envelope(data: Record<string, unknown>) {
+    return {
+      format: BACKUP_FORMAT,
+      schemaVersion: 1,
+      exportedAt: EXPORTED_AT.toISOString(),
+      data: dataWith(data),
+    };
+  }
+
+  it('infers every row of the side matrix from the file entries', () => {
+    const parsed = parseJson(
+      v1Envelope({
+        categories: [
+          { id: 'cat_groceries', name: 'Groceries', archived: false },
+          { id: 'cat_income_other', name: 'Other income', archived: false },
+          { id: 'cat_both', name: 'Shared', archived: false },
+          { id: 'cat_housing', name: 'Housing', archived: false },
+          { id: 'cat_user', name: 'Mine', archived: false },
+        ],
+        entries: [
+          validEntry({ id: 'e1', categoryId: 'cat_groceries' }),
+          validEntry({
+            id: 'e2',
+            kind: 'income',
+            categoryId: 'cat_income_other',
+          }),
+          validEntry({ id: 'e3', categoryId: 'cat_both' }),
+          validEntry({ id: 'e4', kind: 'income', categoryId: 'cat_both' }),
+        ],
+      }),
+    );
+
+    expect(
+      parsed.data.categories.map((category) => [category.id, category.side]),
+    ).toEqual([
+      ['cat_groceries', 'expense'],
+      ['cat_income_other', 'income'],
+      ['cat_both', 'both'],
+      ['cat_housing', 'expense'],
+      ['cat_user', 'both'],
+    ]);
+  });
+
+  it('keeps a valid embedded side even when the entries disagree', () => {
+    const parsed = parseJson(
+      v1Envelope({
+        categories: [
+          {
+            id: 'cat_groceries',
+            name: 'Groceries',
+            side: 'income',
+            archived: false,
+          },
+        ],
+        entries: [validEntry({ categoryId: 'cat_groceries' })],
+      }),
+    );
+
+    expect(parsed.data.categories[0]?.side).toBe('income');
+  });
+
+  it('infers an invalid embedded side', () => {
+    const parsed = parseJson(
+      v1Envelope({
+        categories: [
+          {
+            id: 'cat_groceries',
+            name: 'Groceries',
+            side: 'refund',
+            archived: false,
+          },
+        ],
+        entries: [validEntry({ categoryId: 'cat_groceries' })],
+      }),
+    );
+
+    expect(parsed.data.categories[0]?.side).toBe('expense');
+  });
+
+  it('reports a malformed v1 file as damaged without throwing from the migration', () => {
+    expectCode(
+      () => parseJson(v1Envelope({ categories: {}, entries: [] })),
+      'damaged',
+    );
+    expectCode(
+      () => parseJson(v1Envelope({ categories: [], entries: 'none' })),
+      'damaged',
+    );
+  });
+
+  it('round-trips v2 sides exactly', () => {
+    const data = makeData();
+    const parsed = parseBackupFile(
+      serializeBackup(createBackupFile(data, EXPORTED_AT)),
+    );
+
+    expect(parsed.data.categories).toEqual(
+      [...data.categories].sort((left, right) =>
+        left.id < right.id ? -1 : left.id > right.id ? 1 : 0,
+      ),
+    );
+  });
+
+  it('writes schemaVersion 2 and sorts categories by id', () => {
+    const data = makeData();
+    const file = createBackupFile(data, EXPORTED_AT);
+
+    expect(file.schemaVersion).toBe(2);
+    expect(file.data.categories.map((category) => category.id)).toEqual([
+      'cat_groceries',
+      'cat_transport',
+    ]);
   });
 });
 
