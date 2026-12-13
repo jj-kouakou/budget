@@ -95,7 +95,8 @@ Docs updated at close-out:
 
 - `docs/architecture/slices/slice-10-architecture.md` — status now says closed
   out 2026-12-13; the testing note records that the scope gate's real-backup
-  restore check was not run in the build session and remains release-time.
+  restore check was not run in the build session; it passed at release on
+  2026-12-13.
 - `docs/program-design/slices/slice-10-spec.md` — status now says closed out;
   §6.1 records the singular warning copy; §9 records the build session's manual
   evidence and its limits; the resolved-ambiguity row now says chips carry an
@@ -143,8 +144,10 @@ Close-out did not repeat that matrix. Still not verified:
   and the keyboard focus rules were checked.
 - 1440×900.
 - The installed offline/PWA pass.
-- Restoring a genuine pre-change v1 file from the real ledger.
 - A physical phone install.
+
+The genuine pre-change v1 restore was verified at release on 2026-12-13; see
+`docs/agents/slice-10-real-data-check-handoff.md`.
 
 ## Release — verified 2026-12-13
 
@@ -158,6 +161,8 @@ Close-out did not repeat that matrix. Still not verified:
   serves `assets/index-7SaQVQDR.js`, the same hash as the local production
   build. The live bundle contains `cat_income_salary` and
   `category-side-mismatch`.
-- Still open: take a fresh backup of the real ledger and restore it into a
-  test copy before relying on the migration. This is the pre-build check from
-  the scope gate; no real-ledger restore was performed in this session.
+- Real-ledger restore check — **passed 2026-12-13.** The pre-change v1 backup
+  was parsed and restored into a throwaway test copy; sides, entries, totals,
+  income, balances, recents, and the v2 re-export all matched independent
+  recomputation. Full evidence:
+  `docs/agents/slice-10-real-data-check-handoff.md`.

@@ -142,4 +142,5 @@ ledger. Those remain release-time checks.
 Close-out and release. Merge the branch, deploy, and verify the live bundle
 holds the side migration and the v2 backup before taking a new backup of the
 real ledger. The pre-build real-backup restore check was not run in this
-session; do it at release time.
+session; it was completed at release on 2026-12-13 — see
+`docs/agents/slice-10-real-data-check-handoff.md`.

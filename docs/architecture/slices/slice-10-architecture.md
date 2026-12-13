@@ -841,8 +841,9 @@ remembered id.
 
 No test runs against the live ledger. The scope gate's pre-build check — take
 a fresh backup and restore it into a test copy before the migration reaches
-the real ledger — was not run in the build session; it remains a release-time
-check. See `docs/agents/slice-10-build-handoff.md`.
+the real ledger — was not run in the build session; it was run at release on
+2026-12-13 against the real v1 backup and passed. See
+`docs/agents/slice-10-real-data-check-handoff.md`.
 
 ## Decision log
 

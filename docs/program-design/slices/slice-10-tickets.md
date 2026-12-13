@@ -848,8 +848,8 @@ found.
       entries.
 - [x] 320px has no horizontal scroll; keyboard focus and the accessibility
       tree pass. A real screen reader was not run in this session.
-- [x] v1 and v2 backups restore as specified in tests; a genuine pre-change
-      v1 file was not restored in this session.
+- [x] v1 and v2 backups restore as specified in tests; the genuine pre-change
+      v1 file was restored at release on 2026-12-13 and passed.
 - [x] `docs/agents/slice-10-build-handoff.md` records the manual evidence and
       its limits.
 - [x] `docs/product/backlog.md` marks slice 10 done and records that no next

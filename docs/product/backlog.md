@@ -261,7 +261,8 @@ The app replaces the spreadsheet that gets abandoned in week three.
   `assets/index-7SaQVQDR.js`, the same bundle as the local production build;
   the live bundle contains `cat_income_salary` and
   `category-side-mismatch`. The release-time real-ledger backup/restore check
-  is still open.
+  passed 2026-12-13; see
+  `docs/agents/slice-10-real-data-check-handoff.md`.
 
 ## Out of scope
 

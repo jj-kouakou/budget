@@ -1840,8 +1840,9 @@ fresh backup and restore it into a test copy before the migration work.
 The build session's evidence and limits are recorded in
 `docs/agents/slice-10-build-handoff.md`. It checked fresh install, both
 pickers, group add, the side-change warning, and 320px in Chromium. It did not
-run a real screen reader, 1440×900, the installed offline pass, or a genuine
-pre-change v1 restore; those remain release-time checks.
+run a real screen reader, 1440×900, or the installed offline pass. The genuine
+pre-change v1 restore was run at release on 2026-12-13 and passed; see
+`docs/agents/slice-10-real-data-check-handoff.md`.
 
 ## 10. Invariants
 
