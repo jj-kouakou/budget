@@ -8,7 +8,7 @@ clear Cancel plus top Back. Phone navigation only — no visual restyle, no
 content cleanup, no ledger or backup change.
 
 **Status:** architecture decided 2026-12-30; built and reviewed 2026-12-30;
-closed out 2026-12-30.
+closed out 2026-12-30; deployed 2026-12-30.
 
 Extends `docs/architecture/north-star.md`,
 `docs/architecture/slices/slice-01-architecture.md`,

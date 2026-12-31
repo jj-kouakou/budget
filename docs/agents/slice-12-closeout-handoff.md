@@ -13,12 +13,12 @@ and updated the backlog.
 
 | Ref | Commit | Meaning |
 |---|---|---|
-| `slice-12` | close-out commit (this commit) | build, review record, and close-out docs |
-| `master` | release pending | `--no-ff` merge of `slice-12`; push pending |
-| `slice-12-complete` | release pending | release tag pending |
+| `slice-12` | `c2f7207` | build, review record, and close-out docs |
+| `master` | `49c0685` | `--no-ff` merge of `slice-12`; pushed |
+| `slice-12-complete` | `49c0685` | release tag |
 
-Release verification is recorded below once merge, push, tag, and deploy are
-complete.
+Slice 12 is built, reviewed, closed out, merged, pushed, tagged, and
+deployed. Release verification is below.
 
 ## 1. All tickets pass their tests — confirmed
 
@@ -144,15 +144,22 @@ Still not verified:
 - A fresh reviewer on a different model family; the harness reported the same
   model family as the build.
 
-## Release — pending
+## Release — verified 2026-12-30
 
-Merge `slice-12` into `master` with `--no-ff`, push, tag `slice-12-complete`,
-and verify the GitHub Actions deploy and live bundle. This section will be
-updated once release verification completes.
+- `git merge --no-ff slice-12` produced `49c0685` on `master`; the merge tree
+  equals `slice-12`.
+- Pushed `b14975b..49c0685` to `origin/master`; pushed tag
+  `slice-12-complete`.
+- GitHub Actions “Deploy to GitHub Pages” run `52894123211` completed with
+  build and deploy green.
+- The live site at https://jj-kouakou.github.io/budget/ returns `200` and
+  serves `assets/index-7Vh7U2kb.js` and `assets/index-M1MKkseR.css`, the same
+  hashes as the local production build. The live bundle contains the new
+  navigation code.
+- The release step is done.
 
 ## Next gate
 
 No slice is scoped. The next session should either scope a new slice from the
 feature-planning handoff or leave the product at slice 12 until a new scope
-gate is requested. Slice close-out is complete once release verification is
-recorded.
+gate is requested.
