@@ -4,8 +4,9 @@
 
 The user can use this app as their only ledger: log a purchase in seconds, see
 this month's spending by category, trust the number, compare spending with
-optional monthly targets where set, and keep the ledger safe. The app replaces
-the spreadsheet that gets abandoned in week three.
+optional monthly targets where set, move between spending, income, transfers,
+and accounts without losing their place, and keep the ledger safe. The app
+replaces the spreadsheet that gets abandoned in week three.
 
 ## Slice list
 
@@ -22,6 +23,7 @@ the spreadsheet that gets abandoned in week three.
 | 9 | Faster entry and a menu | Start an expense from any screen in two or three taps; reach every screen from one menu; the app remembers the last category used for expenses and for income. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each and a recent-first picker with an All categories list, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Done — deployed 2026-12-13 |
 | 11 | Monthly category targets | Set an optional recurring monthly target for any expense or both-category and see the target, spent, and remaining or over on Home and in the category view for every month. | Done — deployed 2026-12-30 at https://jj-kouakou.github.io/budget/ |
+| 12 | Visible phone navigation and remembered place | Move between Home, Income, Transfers, and Accounts in one tap from a bottom bar, start an expense from any main screen, always see where you are, and return to the screen, month, and place you left. | In progress — scope written 2026-12-30 |
 
 ## Why this order
 
@@ -291,6 +293,18 @@ the spreadsheet that gets abandoned in week three.
   `assets/index-cw01_skN.js`, the same bundle as the local production build;
   the live bundle contains `monthlyTargetMinor` and `target-progress`. The
   release step is done.
+- **The 2026-12-30 UI reassessment session pulled slice 12 (visible phone
+  navigation and remembered place).** The owner’s complaint was that the menu
+  hides the main screens and moving between them loses context: Home → Income
+  → Back reset to today’s month, the place in a list was lost, Accounts and
+  Backup had no Back, and the bar only exposed Add expense + Menu. Slice 12
+  replaces the menu as main navigation with a visible bottom bar (Home, Income,
+  Add expense, Transfers, Accounts), moves Categories and Backup under a More
+  control, and makes Back return to the screen, month, and place left. It is
+  UI-only: no stored data, entry, balance, target, or backup format changes;
+  `SCHEMA_VERSION` stays `1` and `BACKUP_SCHEMA_VERSION` stays `3`. The audit’s
+  visual restyle and copy/layout cleanups are deliberately deferred. Scope:
+  `docs/product/slices/slice-12-scope.md`. Next gate: slice 12 architecture.
 
 ## Out of scope
 
