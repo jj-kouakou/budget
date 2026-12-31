@@ -1,6 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Settings } from '../../domain/types';
-import { monthOf, todayLocalDate } from '../../domain/calendar';
 import { formatAmount } from '../../domain/money';
 import type { IncomeListItem, Ledger } from '../../data/ledger';
 import { accountWithTypeLabel } from '../labels';
@@ -85,16 +84,6 @@ export function IncomeScreen({ ledger }: { ledger: Ledger }) {
         </>
       )}
 
-      <div className="actions">
-        <button
-          type="button"
-          onClick={() =>
-            navigate({ name: 'home', month: monthOf(todayLocalDate()) })
-          }
-        >
-          Back
-        </button>
-      </div>
     </section>
   );
 }

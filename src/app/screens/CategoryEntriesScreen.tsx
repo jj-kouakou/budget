@@ -87,14 +87,6 @@ export function CategoryEntriesScreen({
         </ul>
       )}
 
-      <div className="actions">
-        <button
-          type="button"
-          onClick={() => navigate({ name: 'home', month })}
-        >
-          Back
-        </button>
-      </div>
     </section>
   );
 }

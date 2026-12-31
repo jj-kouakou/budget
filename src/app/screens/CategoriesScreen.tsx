@@ -6,7 +6,6 @@ import {
   type RefObject,
 } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { monthOf, todayLocalDate } from '../../domain/calendar';
 import { isCategorySide, sideOffers } from '../../domain/categories';
 import { formatAmountInput, parseAmount } from '../../domain/money';
 import type {
@@ -26,7 +25,6 @@ import {
   CATEGORY_SIDE_LABELS,
   CATEGORY_SIDE_OPTIONS,
 } from '../labels';
-import { navigate } from '../navigation';
 
 function categoryErrorMessage(
   code: LedgerErrorCode,
@@ -801,19 +799,6 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
         </button>
       </form>
 
-      <div className="actions">
-        <button
-          type="button"
-          onClick={() =>
-            navigate({
-              name: 'home',
-              month: monthOf(todayLocalDate()),
-            })
-          }
-        >
-          Back
-        </button>
-      </div>
     </section>
   );
 }

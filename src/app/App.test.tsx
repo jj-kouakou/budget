@@ -1,5 +1,13 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   formatMonth,
@@ -738,6 +746,175 @@ describe('App navigation bar', () => {
     );
     expect(
       await screen.findByRole('heading', { name: 'Accounts' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('App form returns', () => {
+  const currentMonth = monthOf(todayLocalDate());
+
+  function topbarBack(): HTMLElement {
+    const topbar = document.querySelector<HTMLElement>('.app-topbar');
+    if (topbar === null) {
+      throw new Error('Expected app topbar');
+    }
+    return within(topbar).getByRole('button', { name: 'Back' });
+  }
+
+  async function selectGroceries(user: UserEvent) {
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Groceries, Expenses category' }),
+    );
+  }
+
+  it('cancels Add expense back to the Income tab', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/income';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Income' });
+
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
+    await screen.findByRole('heading', { name: 'Add expense' });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(window.location.hash).toBe('#/income');
+    expect(
+      await screen.findByRole('heading', { name: 'Income' }),
+    ).toBeInTheDocument();
+  });
+
+  it('saves Add expense to Home and returns to Income on browser Back', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/income';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Income' });
+
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
+    await screen.findByRole('heading', { name: 'Add expense' });
+    await user.type(screen.getByLabelText('Amount'), '12.34');
+    await selectGroceries(user);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByRole('heading', {
+        name: formatMonth(currentMonth),
+      }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe(`#/?m=${currentMonth}`);
+
+    await act(async () => {
+      window.history.back();
+    });
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe('#/income'),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Income' }),
+    ).toBeInTheDocument();
+  });
+
+  it('saves a backdated Add expense to its month and returns to the origin Home month', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/?m=2026-11';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: formatMonth('2026-11') });
+
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
+    await screen.findByRole('heading', { name: 'Add expense' });
+    await user.type(screen.getByLabelText('Amount'), '20.00');
+    await selectGroceries(user);
+    fireEvent.change(screen.getByLabelText('Date'), {
+      target: { value: '2026-10-15' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByRole('heading', { name: formatMonth('2026-10') }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/?m=2026-10');
+
+    await act(async () => {
+      window.history.back();
+    });
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe('#/?m=2026-11'),
+    );
+    expect(
+      await screen.findByRole('heading', { name: formatMonth('2026-11') }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows top Back and bottom Cancel on entry edit and cancels unchanged', async () => {
+    const user = userEvent.setup();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    const entry = await ledger.addExpense({
+      amountMinor: 4500,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    window.location.hash = '#/category?m=2026-11&c=cat_groceries';
+    render(<App ledger={ledger} />);
+    await user.click(
+      await screen.findByRole('button', { name: /45\.00 on 2026-11-02/ }),
+    );
+    await screen.findByRole('heading', { name: 'Correct expense' });
+
+    expect(topbarBack()).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Cancel' }),
+    ).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Amount'));
+    await user.type(screen.getByLabelText('Amount'), '9.99');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(window.location.hash).toBe(
+      '#/category?m=2026-11&c=cat_groceries',
+    );
+    expect(await db.entries.get(entry.id)).toEqual(entry);
+  });
+
+  it('returns to the category and then Home after saving a correction unchanged', async () => {
+    const user = userEvent.setup();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 4500,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    window.location.hash = '#/category?m=2026-11&c=cat_groceries';
+    render(<App ledger={ledger} />);
+    await user.click(
+      await screen.findByRole('button', { name: /45\.00 on 2026-11-02/ }),
+    );
+    await screen.findByRole('heading', { name: 'Correct expense' });
+    await user.clear(screen.getByLabelText('Amount'));
+    await user.type(screen.getByLabelText('Amount'), '4.50');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(
+        '#/category?m=2026-11&c=cat_groceries',
+      ),
+    );
+    await user.click(topbarBack());
+
+    expect(window.location.hash).toBe('#/?m=2026-11');
+    expect(
+      await screen.findByRole('heading', { name: formatMonth('2026-11') }),
     ).toBeInTheDocument();
   });
 });

@@ -370,14 +370,14 @@ parent when empty.
 
 **Acceptance**
 
-- [ ] No old bottom Back buttons remain in Income, Transfers, Categories, or
+- [x] No old bottom Back buttons remain in Income, Transfers, Categories, or
       Category detail.
-- [ ] Add/correct callbacks match §6.5; edit bottom label is Cancel.
-- [ ] Cancel returns origin when history exists, fallback otherwise; save and
+- [x] Add/correct callbacks match §6.5; edit bottom label is Cancel.
+- [x] Cancel returns origin when history exists, fallback otherwise; save and
       remove use `returnFromForm` target rules.
-- [ ] Entry edit has exactly one top Back and one bottom Cancel.
-- [ ] Screen tests and form-flow App tests pass; no unrelated copy changes.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] Entry edit has exactly one top Back and one bottom Cancel.
+- [x] Screen tests and form-flow App tests pass; no unrelated copy changes.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 

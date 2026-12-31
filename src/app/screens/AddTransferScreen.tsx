@@ -1,6 +1,6 @@
 import type { Ledger } from '../../data/ledger';
 import { EntryEditor } from '../entryEditor';
-import { navigate } from '../navigation';
+import { goBack, returnFromForm } from '../navigation';
 
 export function AddTransferScreen({ ledger }: { ledger: Ledger }) {
   return (
@@ -8,11 +8,9 @@ export function AddTransferScreen({ ledger }: { ledger: Ledger }) {
       ledger={ledger}
       kind="transfer"
       mode="add"
-      onSaved={() => navigate({ name: 'transfers' }, { replace: true })}
-      onCancel={() => navigate({ name: 'transfers' }, { replace: true })}
-      onNotFoundBack={() =>
-        navigate({ name: 'transfers' }, { replace: true })
-      }
+      onSaved={() => returnFromForm({ name: 'transfers' })}
+      onCancel={() => goBack({ name: 'transfers' })}
+      onNotFoundBack={() => goBack({ name: 'transfers' })}
     />
   );
 }

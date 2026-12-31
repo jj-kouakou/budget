@@ -143,13 +143,13 @@ describe('IncomeEditorScreen', () => {
     expect((await ledger.monthSummary('2025-01')).totalMinor).toBe(0);
   });
 
-  it('leaves the row unchanged on Back', async () => {
+  it('leaves the row unchanged on Cancel', async () => {
     const user = userEvent.setup();
     await renderEditor();
 
     await user.clear(screen.getByLabelText('Amount'));
     await user.type(screen.getByLabelText('Amount'), '1');
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(window.location.hash).toBe('#/income');
     expect(await db.entries.get(entry.id)).toEqual(entry);

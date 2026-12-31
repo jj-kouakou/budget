@@ -1182,10 +1182,10 @@ Remembered place and forms:
 24. Categories opened from Home November → top Back returns Home November.
 25. Backup opened from Income → top Back returns Income.
 26. Add expense from Income → Cancel returns Income.
-27. Add expense from Income → Save goes Home at the entry’s month; top Back
-    returns Income.
+27. Add expense from Income → Save goes Home at the entry’s month; browser Back
+    returns Income (Home is a main tab with no top Back).
 28. Add expense from Home November backdated October → Save goes Home October;
-    top Back returns Home November.
+    browser Back returns Home November (Home is a main tab with no top Back).
 29. Deep link `#/category?m=2026-11&c=…` → top Back goes Home November.
 30. Deep link `#/backup` → top Back goes Home remembered/current.
 31. Deep link `#/add` → top Back goes Home remembered/current.

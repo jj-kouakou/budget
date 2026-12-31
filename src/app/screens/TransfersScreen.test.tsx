@@ -49,7 +49,9 @@ describe('TransfersScreen', () => {
     expect(
       screen.getByRole('button', { name: 'Accounts' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Back' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Add transfer' }),
     ).not.toBeInTheDocument();
@@ -231,14 +233,11 @@ describe('TransfersScreen', () => {
     ).toBeInTheDocument();
   });
 
-  it('returns home at the current month from Back', async () => {
-    const user = userEvent.setup();
-
+  it('does not render its own Back button', async () => {
     await renderList();
-    await user.click(screen.getByRole('button', { name: 'Back' }));
 
-    expect(window.location.hash).toBe(
-      `#/?m=${monthOf(todayLocalDate())}`,
-    );
+    expect(
+      screen.queryByRole('button', { name: 'Back' }),
+    ).not.toBeInTheDocument();
   });
 });

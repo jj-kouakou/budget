@@ -695,7 +695,7 @@ function EntryEditorForm({
                 disabled={submitting || deleting}
                 onClick={() => onCancel(entry)}
               >
-                Back
+                Cancel
               </button>
               <button
                 type="button"

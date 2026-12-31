@@ -1,6 +1,6 @@
 import type { Ledger } from '../../data/ledger';
 import { EntryEditor } from '../entryEditor';
-import { navigate } from '../navigation';
+import { goBack, returnFromForm } from '../navigation';
 
 export function AddIncomeScreen({ ledger }: { ledger: Ledger }) {
   return (
@@ -8,9 +8,9 @@ export function AddIncomeScreen({ ledger }: { ledger: Ledger }) {
       ledger={ledger}
       kind="income"
       mode="add"
-      onSaved={() => navigate({ name: 'income' }, { replace: true })}
-      onCancel={() => navigate({ name: 'income' }, { replace: true })}
-      onNotFoundBack={() => navigate({ name: 'income' }, { replace: true })}
+      onSaved={() => returnFromForm({ name: 'income' })}
+      onCancel={() => goBack({ name: 'income' })}
+      onNotFoundBack={() => goBack({ name: 'income' })}
     />
   );
 }

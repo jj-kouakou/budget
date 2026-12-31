@@ -1,7 +1,7 @@
 import type { Ledger } from '../../data/ledger';
-import { monthOf, todayLocalDate } from '../../domain/calendar';
+import { monthOf } from '../../domain/calendar';
 import { EntryEditor } from '../entryEditor';
-import { navigate } from '../navigation';
+import { goBack, homeMonthForTab, returnFromForm } from '../navigation';
 
 export function AddExpenseScreen({ ledger }: { ledger: Ledger }) {
   return (
@@ -10,13 +10,13 @@ export function AddExpenseScreen({ ledger }: { ledger: Ledger }) {
       kind="expense"
       mode="add"
       onSaved={(entry) =>
-        navigate({ name: 'home', month: monthOf(entry.date) })
+        returnFromForm({ name: 'home', month: monthOf(entry.date) })
       }
       onCancel={() =>
-        navigate({ name: 'home', month: monthOf(todayLocalDate()) })
+        goBack({ name: 'home', month: homeMonthForTab() })
       }
       onNotFoundBack={() =>
-        navigate({ name: 'home', month: monthOf(todayLocalDate()) })
+        goBack({ name: 'home', month: homeMonthForTab() })
       }
     />
   );

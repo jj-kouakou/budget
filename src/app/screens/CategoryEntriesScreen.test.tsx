@@ -147,6 +147,7 @@ describe('CategoryEntriesScreen', () => {
       await screen.findByText('No entries in this category this month.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Back' })).toHaveLength(1);
 
     await user.click(topBack());
 
