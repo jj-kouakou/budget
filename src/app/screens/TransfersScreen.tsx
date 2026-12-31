@@ -115,12 +115,6 @@ export function TransfersScreen({ ledger }: { ledger: Ledger }) {
         </div>
       ) : null}
 
-      {state.kind === 'list' || state.kind === 'needs-accounts'
-        ? state.rows.length > 0
-          ? <TransferRows rows={state.rows} settings={settings} />
-          : null
-        : null}
-
       {state.kind === 'list' ? (
         <div className="actions">
           <button
@@ -132,6 +126,12 @@ export function TransfersScreen({ ledger }: { ledger: Ledger }) {
           </button>
         </div>
       ) : null}
+
+      {state.kind === 'list' || state.kind === 'needs-accounts'
+        ? state.rows.length > 0
+          ? <TransferRows rows={state.rows} settings={settings} />
+          : null
+        : null}
 
     </section>
   );

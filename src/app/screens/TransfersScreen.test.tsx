@@ -228,9 +228,13 @@ describe('TransfersScreen', () => {
       date: '2026-11-02',
     });
 
-    expect(
-      await screen.findByRole('button', { name: 'Add transfer' }),
-    ).toBeInTheDocument();
+    const addTransfer = await screen.findByRole('button', {
+      name: 'Add transfer',
+    });
+    expect(addTransfer).toBeInTheDocument();
+    expect(screen.getAllByRole('button')[0]).toHaveAccessibleName(
+      'Add transfer',
+    );
   });
 
   it('does not render its own Back button', async () => {

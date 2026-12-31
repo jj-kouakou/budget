@@ -71,7 +71,6 @@ export function IncomeScreen({ ledger }: { ledger: Ledger }) {
         </div>
       ) : (
         <>
-          <IncomeRows rows={incomes} settings={settings} />
           <div className="actions">
             <button
               type="button"
@@ -81,6 +80,7 @@ export function IncomeScreen({ ledger }: { ledger: Ledger }) {
               Add income
             </button>
           </div>
+          <IncomeRows rows={incomes} settings={settings} />
         </>
       )}
 

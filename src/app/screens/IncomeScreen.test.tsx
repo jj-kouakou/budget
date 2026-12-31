@@ -160,6 +160,9 @@ describe('IncomeScreen', () => {
     expect(
       screen.getByRole('button', { name: 'Add income' }),
     ).toBeInTheDocument();
+    expect(screen.getAllByRole('button')[0]).toHaveAccessibleName(
+      'Add income',
+    );
   });
 
   it('shows renamed category and account labels', async () => {
