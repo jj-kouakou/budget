@@ -28,6 +28,15 @@ afterEach(async () => {
   await db.delete();
 });
 
+function backButton(): HTMLElement {
+  const buttons = screen.getAllByRole('button', { name: 'Back' });
+  const last = buttons[buttons.length - 1];
+  if (last === undefined) {
+    throw new Error('Expected a Back button');
+  }
+  return last;
+}
+
 async function addTransfer(
   amountMinor = 24000,
   date = '2026-11-02',
@@ -152,7 +161,7 @@ describe('TransferEditorScreen', () => {
 
     await user.clear(screen.getByLabelText('Amount'));
     await user.type(screen.getByLabelText('Amount'), '99.00');
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(backButton());
 
     expect(window.location.hash).toBe('#/transfers');
     expect(await db.entries.get(entry.id)).toEqual(entry);

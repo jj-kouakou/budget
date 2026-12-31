@@ -25,6 +25,14 @@ afterEach(async () => {
   await db.delete();
 });
 
+function topBack(): HTMLElement {
+  const topbar = document.querySelector<HTMLElement>('.app-topbar');
+  if (topbar === null) {
+    throw new Error('Expected app topbar');
+  }
+  return within(topbar).getByRole('button', { name: 'Back' });
+}
+
 async function addExpense(
   amountMinor: number,
   categoryId: string,
@@ -120,7 +128,7 @@ describe('CategoryEntriesScreen', () => {
     render(<App ledger={ledger} />);
 
     await user.click(await screen.findByRole('button', { name: /^Groceries, / }));
-    await user.click(await screen.findByRole('button', { name: 'Back' }));
+    await user.click(topBack());
 
     expect(window.location.hash).toBe('#/?m=2026-10');
     expect(
@@ -140,7 +148,7 @@ describe('CategoryEntriesScreen', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(topBack());
 
     expect(window.location.hash).toBe('#/?m=2026-11');
   });

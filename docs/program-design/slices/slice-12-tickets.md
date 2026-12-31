@@ -211,15 +211,15 @@ styles are gone. More dialog behavior lands in ticket 3.
 
 **Acceptance**
 
-- [ ] Bottom bar order, visibility, and `aria-current` match §6.2; Add expense
+- [x] Bottom bar order, visibility, and `aria-current` match §6.2; Add expense
       never has `aria-current`.
-- [ ] Top row Back works through `goBack(backFallbackFor(route))`; More is a
+- [x] Top row Back works through `goBack(backFallbackFor(route))`; More is a
       stable labeled dialog trigger but does not open yet.
-- [ ] Old action bar, modal Menu, `AppMenu.tsx`, and `.app-bar*`/`.app-menu*`
+- [x] Old action bar, modal Menu, `AppMenu.tsx`, and `.app-bar*`/`.app-menu*`
       styles are gone.
-- [ ] Bar width/targets fit at 320px; wide `48rem` turns the bar into a static
+- [x] Bar width/targets fit at 320px; wide `48rem` turns the bar into a static
       top row.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 

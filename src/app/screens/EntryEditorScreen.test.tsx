@@ -24,6 +24,15 @@ afterEach(async () => {
   await db.delete();
 });
 
+function backButton(): HTMLElement {
+  const buttons = screen.getAllByRole('button', { name: 'Back' });
+  const last = buttons[buttons.length - 1];
+  if (last === undefined) {
+    throw new Error('Expected a Back button');
+  }
+  return last;
+}
+
 async function addExpense(
   amountMinor: number,
   categoryId: string,
@@ -98,7 +107,7 @@ describe('EntryEditorScreen', () => {
     );
     expect((await db.entries.get(entry.id))?.amountMinor).toBe(450);
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(backButton());
 
     await waitFor(() =>
       expect(screen.getByText('Spent').closest('.spent')).toHaveTextContent(
@@ -159,7 +168,7 @@ describe('EntryEditorScreen', () => {
       '45.00',
     );
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(backButton());
 
     await waitFor(() =>
       expect(
@@ -191,7 +200,7 @@ describe('EntryEditorScreen', () => {
       '45.00',
     );
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(backButton());
     await waitFor(() =>
       expect(window.location.hash).toBe('#/?m=2026-12'),
     );
@@ -212,7 +221,7 @@ describe('EntryEditorScreen', () => {
 
     await user.clear(screen.getByLabelText('Amount'));
     await user.type(screen.getByLabelText('Amount'), '9.99');
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(backButton());
 
     await waitFor(() =>
       expect(window.location.hash).toBe(
@@ -444,7 +453,7 @@ describe('EntryEditorScreen removal', () => {
     );
     expect(await db.entries.get(entry.id)).toBeUndefined();
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(backButton());
 
     expect(
       await screen.findByRole('button', { name: /^Groceries, / }),

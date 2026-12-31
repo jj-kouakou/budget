@@ -943,13 +943,13 @@ Phone bar CSS contract:
   gap: 0.125rem;
   max-width: 32rem;
   margin: 0 auto;
-  padding: 0.4rem 0.25rem;
+  padding: 0.4rem 0.125rem;
 }
 
 .app-nav button {
   min-width: 0;
   min-height: 44px;
-  padding: 0.35rem 0.25rem;
+  padding: 0.35rem 0.125rem;
   font-size: 0.75rem;
   line-height: 1.15;
   text-align: center;
@@ -961,6 +961,12 @@ Phone bar CSS contract:
   background: #e2e8f0;
   border-color: #94a3b8;
   font-weight: 700;
+}
+
+@media (max-width: 22rem) {
+  .app-nav button {
+    font-size: 0.7rem;
+  }
 }
 ```
 
@@ -1346,7 +1352,7 @@ afterEach(() => {
 |---|---|
 | Exact bar markup and accessible names | `<nav aria-label="Main">` with `.app-nav-inner` and five buttons in order Home, Income, Add expense, Transfers, Accounts; `aria-current="page"` on the active main tab; Add expense has `.button-primary` and never `aria-current`. |
 | Active style | `aria-current="page"` gets `background: #e2e8f0`, `border-color: #94a3b8`, `font-weight: 700` (dark: `#334155`, `#94a3b8`, `#f8fafc`); non-colour cue is weight plus aria-current. |
-| 320px five-item fit | Grid `1fr 1fr 1.25fr 1.15fr 1fr`, gap `0.125rem`, inner padding `0.4rem 0.25rem`, button font `0.75rem`, `min-width: 0`, wrapping labels; manual + screen tests. |
+| 320px five-item fit | Grid `1fr 1fr 1.25fr 1.15fr 1fr`, gap `0.125rem`, inner padding `0.4rem 0.125rem`, button font `0.75rem` (`0.7rem` at `≤22rem`), `min-width: 0`, wrapping labels; manual + screen tests. |
 | Top Back/More markup | `.app-topbar` with `.app-topbar-back`/`.app-topbar-more`; Back button text `Back` calls `goBack(backFallbackFor(route))`; More button text `More` with dialog attributes and `aria-current` only on Categories/Backup. |
 | More dialog markup | `#more-menu`, `role="dialog"`, `aria-modal="true"`, title `More`, Close first, then Categories, Backup; same focus trap/backdrop/Escape/scroll-lock as slice 9. |
 | More history helpers | `pushMoreMenuEntry()` in `navigation.ts` pushes `{ ...base, moreMenu: true }` and returns a restore closure; AppShell stores it in a ref; `popstate` close skips restore. |
