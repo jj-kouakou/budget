@@ -3,8 +3,9 @@
 ## Destination
 
 The user can use this app as their only ledger: log a purchase in seconds, see
-this month's spending by category, trust the number, and keep the ledger safe.
-The app replaces the spreadsheet that gets abandoned in week three.
+this month's spending by category, trust the number, compare spending with
+optional monthly targets where set, and keep the ledger safe. The app replaces
+the spreadsheet that gets abandoned in week three.
 
 ## Slice list
 
@@ -19,7 +20,8 @@ The app replaces the spreadsheet that gets abandoned in week three.
 | 7 | Record income | Record money coming in, categorized, and see or correct it without inflating spending. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 6 | Track account balances | Enter opening balances and see what each account holds or owes. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 9 | Faster entry and a menu | Start an expense from any screen in two or three taps; reach every screen from one menu; the app remembers the last category used for expenses and for income. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
-| 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each and a recent-first picker with an All categories list, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Done — deployed 2026-12-13 at https://jj-kouakou.github.io/budget/ |
+| 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each and a recent-first picker with an All categories list, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Done — deployed 2026-12-13 |
+| 11 | Monthly category targets | Set an optional recurring monthly target for any expense or both-category and see the target, spent, and remaining or over on Home and in the category view for every month. | In progress — scope written 2026-12-30 |
 
 ## Why this order
 
@@ -263,13 +265,24 @@ The app replaces the spreadsheet that gets abandoned in week three.
   `category-side-mismatch`. The release-time real-ledger backup/restore check
   passed 2026-12-13; see
   `docs/agents/slice-10-real-data-check-handoff.md`.
+- **The 2026-12-30 feature-planning session opened slice 11 (monthly category
+  targets).** The real-ledger import and feature assessment found that the
+  app records and reports well but does not support the forward “make changes
+  where necessary” half of the owner's goal. The vision was narrowed to allow
+  optional monthly category targets only — no rollover, enforcement, or
+  forecasting — while net worth, CSV import, recurring templates, and a laptop
+  view remain out of scope. Slice 11 is the smallest slice that delivers that
+  change; it adds one recurring monthly target per Expense/Both category,
+  visible on Home and category detail for every month. Scope:
+  `docs/product/slices/slice-11-scope.md`. Next gate: slice 11 architecture.
 
 ## Out of scope
 
 These are outside the product, not deferred slices:
 
 - Bank sync or automatic import; entry stays manual.
-- Envelope limits, planned budgets, rollover, or over-budget states.
+- Envelope limits, rollover, enforced over-budget states, or forecasts.
+  Optional monthly category target comparisons are in scope (slice 11).
 - Investments, retirement, property, or net-worth aggregation.
 - Multi-currency; one currency, one locale.
 - Recurring templates, bill reminders, or auto-posting.

@@ -17,7 +17,9 @@ the moment of spending. No partner, no accountant, no sharing, no second device.
 
 A **local-first ledger** of money movements, organised by account and category,
 that runs as an installable PWA on the phone and stores everything on that
-phone. It records reality. It does not plan, forecast, or enforce limits.
+phone. It records reality and lets you set optional monthly category targets to
+compare against actual spending. It does not roll over balances, enforce
+limits, or forecast.
 
 ## The one number
 
@@ -33,7 +35,8 @@ Income and account balances are supporting context. They are never the headline.
 3. When money moves between two of your own accounts — debit to credit, checking
    to savings — record it as a **transfer**, not an expense.
 4. Once a month (or whenever curious), open the home screen: this month's spend
-   by category against last month. Tap a category to see the entries behind it.
+   by category against last month, with target progress beside any category
+   where a monthly target is set. Tap a category to see the entries behind it.
 5. Export the ledger periodically. That export is the only backup, because the
    data lives in one browser on one phone.
 
@@ -52,7 +55,8 @@ or lost.
 ## Explicitly out of scope
 
 - Bank or API sync. Entry is manual, always.
-- Envelope limits, planned budgets, rollover, over-budget states.
+- Envelope limits, rollover, enforced over-budget states, and forecasts.
+  Optional monthly category target comparisons are in scope.
 - Investments, retirement, property, net-worth aggregation.
 - Multi-currency. One currency, one locale.
 - Recurring templates, bill reminders, auto-posting.
