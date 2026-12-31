@@ -176,7 +176,7 @@ of truth.
   navigating to Home.
 - Read the current state and depth.
 - **Push (default):** `history.pushState({ appNav: { depth: depth + 1, from:
-  canonicalCurrentHash } }, '', hash)`.
+  routeToHash(parseHash(window.location.hash)) } }, '', hash)`.
 - **Replace:** `history.replaceState({ appNav: { depth, from:
   current.appNav?.from } }, '', hash)` — keeps the entry's depth and origin,
   drops any transient `moreMenu` flag.

@@ -8,6 +8,7 @@ import { BudgetDatabase } from '../../data/db';
 import { createLedger } from '../../data/ledger';
 import type { Ledger } from '../../data/ledger';
 import { App } from '../App';
+import { topbarBack } from '../../test/appShell';
 
 let db: BudgetDatabase;
 let ledger: Ledger;
@@ -24,14 +25,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await db.delete();
 });
-
-function topBack(): HTMLElement {
-  const topbar = document.querySelector<HTMLElement>('.app-topbar');
-  if (topbar === null) {
-    throw new Error('Expected app topbar');
-  }
-  return within(topbar).getByRole('button', { name: 'Back' });
-}
 
 async function addExpense(
   amountMinor: number,
@@ -128,7 +121,7 @@ describe('CategoryEntriesScreen', () => {
     render(<App ledger={ledger} />);
 
     await user.click(await screen.findByRole('button', { name: /^Groceries, / }));
-    await user.click(topBack());
+    await user.click(topbarBack());
 
     expect(window.location.hash).toBe('#/?m=2026-10');
     expect(
@@ -149,7 +142,7 @@ describe('CategoryEntriesScreen', () => {
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Back' })).toHaveLength(1);
 
-    await user.click(topBack());
+    await user.click(topbarBack());
 
     expect(window.location.hash).toBe('#/?m=2026-11');
   });

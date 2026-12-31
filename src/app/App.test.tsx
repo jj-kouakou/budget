@@ -26,6 +26,7 @@ import type { Ledger } from '../data/ledger';
 import { App } from './App';
 import { BootError } from './BootError';
 import { boot } from '../main';
+import { queryTopbarBack, topbarBack } from '../test/appShell';
 
 let db: BudgetDatabase;
 let ledger: Ledger;
@@ -498,13 +499,6 @@ describe('App navigation bar', () => {
     return active?.textContent ?? null;
   }
 
-  function topbarBack(): HTMLElement | null {
-    const topbar = document.querySelector('.app-topbar');
-    return topbar === null ? null : within(topbar as HTMLElement).queryByRole(
-      'button',
-      { name: 'Back' },
-    );
-  }
 
   it('shows the five bar items in order with More and no Back on Home', async () => {
     const nav = await renderHome();
@@ -516,7 +510,7 @@ describe('App navigation bar', () => {
     ).toEqual(['Home', 'Income', 'Add expense', 'Transfers', 'Accounts']);
     expect(activeTab(nav)).toBe('Home');
     expect(screen.getByRole('button', { name: 'More' })).toBeInTheDocument();
-    expect(topbarBack()).toBeNull();
+    expect(queryTopbarBack()).toBeNull();
   });
 
   it.each([
@@ -575,7 +569,7 @@ describe('App navigation bar', () => {
       screen.getByRole('navigation', { name: 'Main' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'More' })).toBeInTheDocument();
-    expect(topbarBack() !== null).toBe(hasBack);
+    expect(queryTopbarBack() !== null).toBe(hasBack);
   });
 
   it('hides the bar and More on all four form routes and keeps top Back', async () => {
@@ -607,7 +601,7 @@ describe('App navigation bar', () => {
       expect(
         screen.queryByRole('button', { name: 'More' }),
       ).not.toBeInTheDocument();
-      expect(topbarBack()).not.toBeNull();
+      expect(queryTopbarBack()).not.toBeNull();
       view.unmount();
     }
   });
@@ -697,9 +691,7 @@ describe('App navigation bar', () => {
     render(<App ledger={ledger} />);
     await screen.findByRole('heading', { name: 'Add expense' });
 
-    const back = topbarBack();
-    expect(back).not.toBeNull();
-    await user.click(back as HTMLElement);
+    await user.click(topbarBack());
 
     expect(window.location.hash).toBe(currentHomeHash);
     expect(
@@ -716,7 +708,7 @@ describe('App navigation bar', () => {
     render(<App ledger={ledger} />);
     await screen.findByRole('heading', { name: 'Backup' });
 
-    await user.click(topbarBack() as HTMLElement);
+    await user.click(topbarBack());
 
     expect(window.location.hash).toBe(currentHomeHash);
     expect(
@@ -757,14 +749,6 @@ describe('App navigation bar', () => {
 
 describe('App form returns', () => {
   const currentMonth = monthOf(todayLocalDate());
-
-  function topbarBack(): HTMLElement {
-    const topbar = document.querySelector<HTMLElement>('.app-topbar');
-    if (topbar === null) {
-      throw new Error('Expected app topbar');
-    }
-    return within(topbar).getByRole('button', { name: 'Back' });
-  }
 
   async function selectGroceries(user: UserEvent) {
     await user.click(screen.getByRole('button', { name: 'All categories' }));
@@ -926,14 +910,6 @@ describe('App form returns', () => {
 
 describe('App remembered place', () => {
   const currentMonth = monthOf(todayLocalDate());
-
-  function topbarBack(): HTMLElement {
-    const topbar = document.querySelector<HTMLElement>('.app-topbar');
-    if (topbar === null) {
-      throw new Error('Expected app topbar');
-    }
-    return within(topbar).getByRole('button', { name: 'Back' });
-  }
 
   async function openMoreItem(item: string) {
     const user = userEvent.setup();

@@ -7,6 +7,7 @@ import { BudgetDatabase } from '../../data/db';
 import { createLedger } from '../../data/ledger';
 import type { Ledger } from '../../data/ledger';
 import { App } from '../App';
+import { topbarBack } from '../../test/appShell';
 
 let db: BudgetDatabase;
 let ledger: Ledger;
@@ -23,15 +24,6 @@ beforeEach(async () => {
 afterEach(async () => {
   await db.delete();
 });
-
-function backButton(): HTMLElement {
-  const buttons = screen.getAllByRole('button', { name: 'Back' });
-  const last = buttons[buttons.length - 1];
-  if (last === undefined) {
-    throw new Error('Expected a Back button');
-  }
-  return last;
-}
 
 async function addExpense(
   amountMinor: number,
@@ -107,7 +99,7 @@ describe('EntryEditorScreen', () => {
     );
     expect((await db.entries.get(entry.id))?.amountMinor).toBe(450);
 
-    await user.click(backButton());
+    await user.click(topbarBack());
 
     await waitFor(() =>
       expect(screen.getByText('Spent').closest('.spent')).toHaveTextContent(
@@ -168,7 +160,7 @@ describe('EntryEditorScreen', () => {
       '45.00',
     );
 
-    await user.click(backButton());
+    await user.click(topbarBack());
 
     await waitFor(() =>
       expect(window.location.hash).toBe(
@@ -200,7 +192,7 @@ describe('EntryEditorScreen', () => {
       '45.00',
     );
 
-    await user.click(backButton());
+    await user.click(topbarBack());
     await waitFor(() =>
       expect(window.location.hash).toBe(
         '#/category?m=2026-11&c=cat_groceries',
@@ -455,7 +447,7 @@ describe('EntryEditorScreen removal', () => {
     );
     expect(await db.entries.get(entry.id)).toBeUndefined();
 
-    await user.click(backButton());
+    await user.click(topbarBack());
 
     expect(
       await screen.findByRole('button', { name: /^Groceries, / }),

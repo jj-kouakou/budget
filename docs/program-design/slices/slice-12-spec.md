@@ -162,7 +162,7 @@ dependency. `Ledger` remains the single persistence seam.
 | 1 | user taps a bar button | `AppNavBar.onSelect(target)` | `target` is `'home' \| 'income' \| 'transfers' \| 'accounts' \| 'add'`. |
 | 2 | bar | `AppShell.selectNav(target)` | Routes selection. |
 | 3 | `selectNav` | `navigate(route)` | Push history with depth/origin; dispatch `app:navigate`. |
-| 4 | `navigate` | `window.history.pushState(...)` | `{ appNav: { depth: depth + 1, from: canonicalCurrentHash } }`, URL `routeToHash(route)`. |
+| 4 | `navigate` | `window.history.pushState(...)` | `{ appNav: { depth: depth + 1, from: routeToHash(parseHash(window.location.hash)) } }`, URL `routeToHash(route)`. |
 | 5 | `navigate` | `window.dispatchEvent(new Event(NAVIGATE_EVENT))` | `useHashRoute` parses the new hash and rerenders `App`. |
 | 6 | `App` | screen switch | New screen renders; `AppShell` scroll hook restores saved place or top. |
 
@@ -338,20 +338,16 @@ export function useScrollRestoration(routeKey: string): void;
 export function resetNavigationMemory(): void;
 ```
 
-#### `canonicalCurrentHash` and `navigate`
+#### `navigate`
 
 ```ts
-function canonicalCurrentHash(): string {
-  return routeToHash(parseHash(window.location.hash));
-}
-
 export function navigate(
   route: Route,
   options?: { replace?: boolean },
 ): void {
   const hash = routeToHash(route);
   if (hash === window.location.hash) return;
-  const current = canonicalCurrentHash();
+  const current = routeToHash(parseHash(window.location.hash));
 
   const state = readHistoryState();
   const depth = state.appNav?.depth ?? 0;
@@ -1266,8 +1262,11 @@ Slice 09 acceptance tests:
 | `src/app/screens/IncomeScreen.test.tsx` | Remove Back existence/navigation tests. |
 | `src/app/screens/TransfersScreen.test.tsx` | Remove Back existence/navigation tests. |
 | `src/app/screens/CategoriesScreen.test.tsx` | Remove Back navigation test. |
-| `src/app/screens/CategoryEntriesScreen.test.tsx` | Remove Back click tests. |
+| `src/app/screens/CategoryEntriesScreen.test.tsx` | Adapt Back click tests to the top shell Back; assert one Back. |
 | `src/app/screens/EntryEditorScreen.test.tsx` | Editing bottom `Back` → `Cancel`; post-save Back uses top shell Back. |
+| `src/app/screens/IncomeEditor.test.tsx` | Editing bottom `Back` → `Cancel`. |
+| `src/app/screens/TransferEditor.test.tsx` | Editing bottom `Back` → `Cancel`; shared topbar Back helper. |
+| `src/app/screens/AddExpenseScreen.test.tsx` | Add direct-render Cancel fallback test. |
 | `src/test/setup.ts` | Add `window.scrollTo` stub and afterEach `resetNavigationMemory()`. |
 
 ### 8.7 Test setup

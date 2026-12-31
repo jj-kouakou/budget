@@ -1,6 +1,15 @@
 import type { KeyboardEventHandler, RefObject } from 'react';
 import type { Route } from './router';
 
+export const MORE_MENU_ITEMS: readonly { label: string; route: Route }[] = [
+  { label: 'Categories', route: { name: 'categories' } },
+  { label: 'Backup', route: { name: 'backup' } },
+];
+
+export function isMoreRoute(route: Route): boolean {
+  return MORE_MENU_ITEMS.some((item) => item.route.name === route.name);
+}
+
 export function MoreMenu({
   onClose,
   onSelect,
@@ -31,22 +40,13 @@ export function MoreMenu({
         </button>
       </div>
       <ul>
-        <li>
-          <button
-            type="button"
-            onClick={() => onSelect({ name: 'categories' })}
-          >
-            Categories
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
-            onClick={() => onSelect({ name: 'backup' })}
-          >
-            Backup
-          </button>
-        </li>
+        {MORE_MENU_ITEMS.map((item) => (
+          <li key={item.route.name}>
+            <button type="button" onClick={() => onSelect(item.route)}>
+              {item.label}
+            </button>
+          </li>
+        ))}
       </ul>
     </div>
   );

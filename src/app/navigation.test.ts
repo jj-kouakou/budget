@@ -53,6 +53,8 @@ describe('navigate', () => {
       { appNav: { depth: 2, from: '#/income' }, moreMenu: true },
       '',
     );
+    const before = window.history.length;
+    const historyReplace = vi.spyOn(window.history, 'replaceState');
 
     navigate({ name: 'accounts' }, { replace: true });
 
@@ -60,6 +62,8 @@ describe('navigate', () => {
     expect(window.history.state).toEqual({
       appNav: { depth: 2, from: '#/income' },
     });
+    expect(window.history.length).toBe(before);
+    expect(historyReplace).toHaveBeenCalledTimes(1);
   });
 
   it('normalizes a non-canonical home hash when navigating home', () => {
@@ -123,11 +127,13 @@ describe('goBack', () => {
   it('replaces with the fallback at depth zero', () => {
     window.location.hash = '#/category?m=2026-11&c=cat_groceries';
     window.history.replaceState({ appNav: { depth: 0 } }, '');
+    const before = window.history.length;
 
     goBack({ name: 'home', month: '2026-11' });
 
     expect(window.location.hash).toBe('#/?m=2026-11');
     expect(window.history.state).toEqual({ appNav: { depth: 0 } });
+    expect(window.history.length).toBe(before);
   });
 
   it('treats malformed history state as depth zero', () => {
@@ -178,11 +184,13 @@ describe('returnFromForm', () => {
 
   it('replaces with the target at depth zero', () => {
     window.location.hash = '#/add';
+    const before = window.history.length;
 
     returnFromForm({ name: 'income' });
 
     expect(window.location.hash).toBe('#/income');
     expect(window.history.state).toEqual({ appNav: { depth: 0 } });
+    expect(window.history.length).toBe(before);
   });
 });
 

@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppNavBar } from './AppNavBar';
-import { MoreMenu } from './MoreMenu';
+import { MoreMenu, isMoreRoute } from './MoreMenu';
 import {
   backFallbackFor,
   goBack,
@@ -36,8 +36,7 @@ export function AppShell({
   const restoreMoreRef = useRef<(() => void) | null>(null);
   const showChrome = !isFormRoute(route);
   const activeSection = mainSectionFor(route);
-  const moreActive =
-    route.name === 'categories' || route.name === 'backup';
+  const moreActive = isMoreRoute(route);
   const backFallback = backFallbackFor(route);
 
   useScrollRestoration(routeToHash(route));

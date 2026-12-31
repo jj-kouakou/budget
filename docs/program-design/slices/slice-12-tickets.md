@@ -77,10 +77,11 @@ only their `navigate` import path changes.
     `useScrollRestoration`, `resetNavigationMemory`;
   - `readHistoryState` drops malformed state and treats missing/invalid depth
     as `0`;
-  - `navigate` compares canonical hashes, uses `history.pushState` /
+  - `navigate` compares the target hash to the raw current hash, stores the
+    canonical current hash as `from`, uses `history.pushState` /
     `history.replaceState`, dispatches `NAVIGATE_EVENT`, and never calls
     `window.location.replace`;
-  - push stores `{ appNav: { depth: depth + 1, from: canonicalCurrentHash } }`;
+  - push stores `{ appNav: { depth: depth + 1, from: canonical current hash } }`;
     replace preserves depth/from and drops `moreMenu`;
   - `goBack` and `returnFromForm` follow §5.3 exactly;
   - `pushMoreMenuEntry` preserves base `appNav` and returns a restore closure
@@ -533,8 +534,11 @@ spec/architecture only if a divergence is found.
 | Income Back existence/navigation tests | `src/app/screens/IncomeScreen.test.tsx` | 4 | Removed; shell/bar tests cover navigation |
 | Transfers Back existence/navigation tests | `src/app/screens/TransfersScreen.test.tsx` | 4 | Removed; shell/bar tests cover navigation |
 | Categories Back navigation test | `src/app/screens/CategoriesScreen.test.tsx` | 4 | Removed; top Back covered at App level |
-| CategoryEntries Back click tests | `src/app/screens/CategoryEntriesScreen.test.tsx` | 4 | Removed; top Back covered at App level |
+| CategoryEntries Back click tests | `src/app/screens/CategoryEntriesScreen.test.tsx` | 4 | Adapted to top shell Back; one Back asserted |
 | EntryEditor editing `Back` clicks | `src/app/screens/EntryEditorScreen.test.tsx` | 4 | Editing uses `Cancel`; post-save Back uses top shell Back |
+| IncomeEditor editing `Back` click | `src/app/screens/IncomeEditor.test.tsx` | 4 | Editing uses `Cancel` |
+| TransferEditor editing `Back` click | `src/app/screens/TransferEditor.test.tsx` | 4 | Editing uses `Cancel`; shared topbar Back helper |
+| AddExpense direct-render Cancel | `src/app/screens/AddExpenseScreen.test.tsx` | 4 | Added Cancel fallback test |
 | `window.scrollTo` unimplemented / memory leakage | `src/test/setup.ts` | 1 | Stub `scrollTo`; afterEach `resetNavigationMemory()` |
 | Old `AppMenu.tsx` and `.app-bar*`/`.app-menu*` styles | source/styles | 2 | Deleted/replaced; no residual Menu code or tests |
 

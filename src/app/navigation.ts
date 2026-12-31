@@ -46,10 +46,6 @@ function readHistoryState(): AppHistoryState {
   return { ...moreMenu, appNav: { depth, ...from } };
 }
 
-function canonicalCurrentHash(): string {
-  return routeToHash(parseHash(window.location.hash));
-}
-
 export function navigate(
   route: Route,
   options?: { replace?: boolean },
@@ -58,7 +54,7 @@ export function navigate(
   if (hash === window.location.hash) {
     return;
   }
-  const current = canonicalCurrentHash();
+  const current = routeToHash(parseHash(window.location.hash));
 
   const state = readHistoryState();
   const depth = state.appNav?.depth ?? 0;
@@ -127,47 +123,72 @@ export function homeTabRoute(current: Route): Route | null {
   return { name: 'home', month: homeMonthForTab() };
 }
 
-export function mainSectionFor(route: Route): MainSection | null {
+interface RouteMeta {
+  section: MainSection | null;
+  form: boolean;
+  back: Route | null;
+}
+
+function routeMeta(route: Route): RouteMeta {
   switch (route.name) {
     case 'home':
+      return { section: 'home', form: false, back: null };
     case 'category':
-      return 'home';
+      return {
+        section: 'home',
+        form: false,
+        back: { name: 'home', month: route.month },
+      };
     case 'income':
-      return 'income';
+      return { section: 'income', form: false, back: null };
     case 'transfers':
-      return 'transfers';
+      return { section: 'transfers', form: false, back: null };
     case 'accounts':
-      return 'accounts';
-    default:
-      return null;
+      return { section: 'accounts', form: false, back: null };
+    case 'categories':
+    case 'backup':
+      return {
+        section: null,
+        form: false,
+        back: { name: 'home', month: homeMonthForTab() },
+      };
+    case 'add':
+      return {
+        section: null,
+        form: true,
+        back: { name: 'home', month: homeMonthForTab() },
+      };
+    case 'add-income':
+      return {
+        section: null,
+        form: true,
+        back: { name: 'income' },
+      };
+    case 'add-transfer':
+      return {
+        section: null,
+        form: true,
+        back: { name: 'transfers' },
+      };
+    case 'entry':
+      return {
+        section: null,
+        form: true,
+        back: { name: 'home', month: homeMonthForTab() },
+      };
   }
+}
+
+export function mainSectionFor(route: Route): MainSection | null {
+  return routeMeta(route).section;
 }
 
 export function isFormRoute(route: Route): boolean {
-  return (
-    route.name === 'add' ||
-    route.name === 'add-income' ||
-    route.name === 'add-transfer' ||
-    route.name === 'entry'
-  );
+  return routeMeta(route).form;
 }
 
 export function backFallbackFor(route: Route): Route | null {
-  switch (route.name) {
-    case 'category':
-      return { name: 'home', month: route.month };
-    case 'categories':
-    case 'backup':
-    case 'add':
-    case 'entry':
-      return { name: 'home', month: homeMonthForTab() };
-    case 'add-income':
-      return { name: 'income' };
-    case 'add-transfer':
-      return { name: 'transfers' };
-    default:
-      return null;
-  }
+  return routeMeta(route).back;
 }
 
 export function pushMoreMenuEntry(): () => void {
