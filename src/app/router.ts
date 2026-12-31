@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LocalDate, MonthKey } from '../domain/types';
 import {
   isValidMonthKey,
   monthOf,
   todayLocalDate,
 } from '../domain/calendar';
+
+export const NAVIGATE_EVENT = 'app:navigate';
 
 export type Route =
   | { name: 'home'; month: MonthKey }
@@ -117,26 +119,27 @@ export function routeToHash(route: Route): string {
   }
 }
 
-export function navigate(
-  route: Route,
-  options?: { replace?: boolean },
-): void {
-  const hash = routeToHash(route);
-  if (options?.replace) {
-    window.location.replace(hash);
-  } else {
-    window.location.hash = hash;
-  }
-}
-
 export function useHashRoute(): Route {
   const [route, setRoute] = useState(() => parseHash(window.location.hash));
+  const lastHashRef = useRef(window.location.hash);
 
   useEffect(() => {
-    const update = () => setRoute(parseHash(window.location.hash));
+    const update = () => {
+      if (window.location.hash === lastHashRef.current) {
+        return;
+      }
+      lastHashRef.current = window.location.hash;
+      setRoute(parseHash(window.location.hash));
+    };
     update();
     window.addEventListener('hashchange', update);
-    return () => window.removeEventListener('hashchange', update);
+    window.addEventListener('popstate', update);
+    window.addEventListener(NAVIGATE_EVENT, update);
+    return () => {
+      window.removeEventListener('hashchange', update);
+      window.removeEventListener('popstate', update);
+      window.removeEventListener(NAVIGATE_EVENT, update);
+    };
   }, []);
 
   return route;

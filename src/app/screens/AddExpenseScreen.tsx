@@ -1,7 +1,7 @@
 import type { Ledger } from '../../data/ledger';
 import { monthOf, todayLocalDate } from '../../domain/calendar';
 import { EntryEditor } from '../entryEditor';
-import { navigate } from '../router';
+import { navigate } from '../navigation';
 
 export function AddExpenseScreen({ ledger }: { ledger: Ledger }) {
   return (

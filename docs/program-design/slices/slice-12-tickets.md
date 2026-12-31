@@ -125,14 +125,14 @@ only their `navigate` import path changes.
 
 **Acceptance**
 
-- [ ] `app/navigation.ts` matches §5.3 and is the only module reading/writing
+- [x] `app/navigation.ts` matches §5.3 and is the only module reading/writing
       history state for app navigation, calling `history.back()`, and managing
       scroll/Home month memory.
-- [ ] `app/router.ts` keeps the `Route` union and URL mapping unchanged;
+- [x] `app/router.ts` keeps the `Route` union and URL mapping unchanged;
       `navigate` is gone from it; `NAVIGATE_EVENT` is exported.
-- [ ] Existing screens/shell compile after the import migration and their
+- [x] Existing screens/shell compile after the import migration and their
       behavior is unchanged.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 

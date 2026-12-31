@@ -6,8 +6,8 @@ import {
   type ReactNode,
 } from 'react';
 import { AppMenu } from './AppMenu';
+import { navigate } from './navigation';
 import type { Route } from './router';
-import { navigate } from './router';
 
 function showsActionBar(route: Route): boolean {
   return (

@@ -26,7 +26,7 @@ import {
   CATEGORY_SIDE_LABELS,
   CATEGORY_SIDE_OPTIONS,
 } from '../labels';
-import { navigate } from '../router';
+import { navigate } from '../navigation';
 
 function categoryErrorMessage(
   code: LedgerErrorCode,

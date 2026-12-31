@@ -1,6 +1,6 @@
 import type { Ledger } from '../../data/ledger';
 import { EntryEditor } from '../entryEditor';
-import { navigate } from '../router';
+import { navigate } from '../navigation';
 
 export function AddIncomeScreen({ ledger }: { ledger: Ledger }) {
   return (

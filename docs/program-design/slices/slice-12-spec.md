@@ -348,8 +348,8 @@ export function navigate(
   options?: { replace?: boolean },
 ): void {
   const hash = routeToHash(route);
+  if (hash === window.location.hash) return;
   const current = canonicalCurrentHash();
-  if (hash === current) return;
 
   const state = readHistoryState();
   const depth = state.appNav?.depth ?? 0;
@@ -376,7 +376,8 @@ export function navigate(
 
 - No `window.location.hash =` or `window.location.replace()` remains.
 - Replace drops any transient `moreMenu` flag and preserves `depth` and `from`.
-- Same canonical hash → no history entry, no event.
+- Same raw current hash → no history entry, no event; non-canonical hashes
+  such as `#/` still normalize when navigating to Home.
 
 #### `goBack` and `returnFromForm`
 
@@ -1350,7 +1351,7 @@ afterEach(() => {
 | More dialog markup | `#more-menu`, `role="dialog"`, `aria-modal="true"`, title `More`, Close first, then Categories, Backup; same focus trap/backdrop/Escape/scroll-lock as slice 9. |
 | More history helpers | `pushMoreMenuEntry()` in `navigation.ts` pushes `{ ...base, moreMenu: true }` and returns a restore closure; AppShell stores it in a ref; `popstate` close skips restore. |
 | History state guards | `readHistoryState` drops malformed/non-object state and treats missing/invalid depth as 0; `from` only when string; `moreMenu` only when `true`. |
-| Canonical hash comparison | `routeToHash(parseHash(window.location.hash))`; same hash → no-op; `from` stores this canonical hash. |
+| Hash comparison and `from` | No-op compares target hash to raw `window.location.hash`; `from` stores `routeToHash(parseHash(window.location.hash))` (canonical), so `#/` still normalizes on Home navigation and existing tests stay green. |
 | Event constant | `NAVIGATE_EVENT = 'app:navigate'` exported from `router.ts`; navigation dispatches it; `useHashRoute` listens to it plus `hashchange`/`popstate`. |
 | Scroll rAF/flush details | `useScrollRestoration(routeKey)` layout effect restores saved/0, tracks latest scroll synchronously, persists via rAF, flushes on cleanup, removes listener. |
 | `resetNavigationMemory` | Clears `lastHomeMonth` and `scrollPositions`; test setup calls it after each test. |

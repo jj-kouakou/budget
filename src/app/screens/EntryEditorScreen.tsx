@@ -3,7 +3,7 @@ import type { Ledger } from '../../data/ledger';
 import { UNCATEGORIZED_CATEGORY_ID } from '../../data/ledger';
 import { monthOf, todayLocalDate } from '../../domain/calendar';
 import { EntryEditor } from '../entryEditor';
-import { navigate } from '../router';
+import { navigate } from '../navigation';
 
 function EntryGone({
   copy,

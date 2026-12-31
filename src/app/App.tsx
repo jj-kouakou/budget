@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Ledger } from '../data/ledger';
-import { navigate, useHashRoute } from './router';
+import { navigate } from './navigation';
+import { useHashRoute } from './router';
 import { AppShell } from './AppShell';
 import { AccountsScreen } from './screens/AccountsScreen';
 import { AddExpenseScreen } from './screens/AddExpenseScreen';

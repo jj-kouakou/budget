@@ -14,7 +14,7 @@ import type {
 } from '../../data/ledger';
 import { LedgerError } from '../../data/ledger';
 import { ACCOUNT_TYPE_LABELS, ACCOUNT_TYPES } from '../labels';
-import { navigate } from '../router';
+import { navigate } from '../navigation';
 
 function accountErrorMessage(code: LedgerErrorCode): string {
   switch (code) {

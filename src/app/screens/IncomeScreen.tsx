@@ -4,7 +4,7 @@ import { monthOf, todayLocalDate } from '../../domain/calendar';
 import { formatAmount } from '../../domain/money';
 import type { IncomeListItem, Ledger } from '../../data/ledger';
 import { accountWithTypeLabel } from '../labels';
-import { navigate } from '../router';
+import { navigate } from '../navigation';
 
 function IncomeRows({
   rows,

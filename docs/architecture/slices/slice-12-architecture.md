@@ -170,9 +170,10 @@ of truth.
 ### `navigate(route, options?)`
 
 - `hash = routeToHash(route)`.
-- If `hash` equals the canonical current hash, do nothing (no history entry,
-  no event). This keeps repeated tab clicks and existing same-hash tests
-  no-ops.
+- If `hash` equals the current `window.location.hash`, do nothing (no history
+  entry, no event). This keeps repeated tab clicks and existing same-hash
+  tests no-ops while still normalizing non-canonical hashes such as `#/` when
+  navigating to Home.
 - Read the current state and depth.
 - **Push (default):** `history.pushState({ appNav: { depth: depth + 1, from:
   canonicalCurrentHash } }, '', hash)`.
