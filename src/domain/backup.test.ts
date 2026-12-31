@@ -139,7 +139,7 @@ describe('createBackupFile and serializeBackup', () => {
 
     expect(parsed).toEqual({
       format: BACKUP_FORMAT,
-      schemaVersion: 2,
+      schemaVersion: 3,
       exportedAt: '2026-11-10T19:42:11.000Z',
       data: {
         accounts: [
@@ -290,7 +290,7 @@ describe('parseBackupFile refusals', () => {
   });
 
   it('rejects a newer schemaVersion as newer-version', () => {
-    expectCode(() => parseJson(envelope({ schemaVersion: 3 })), 'newer-version');
+    expectCode(() => parseJson(envelope({ schemaVersion: 4 })), 'newer-version');
   });
 
   it('rejects a bad exportedAt as damaged', () => {
@@ -340,6 +340,13 @@ describe('parseBackupFile row validation', () => {
     ['category archived not boolean', { categories: [validCategory({ archived: 'no' })] }, 'damaged'],
     ['category side missing', { categories: [validCategory({ side: undefined })] }, 'damaged'],
     ['category side unknown', { categories: [validCategory({ side: 'refund' })] }, 'damaged'],
+    ['category target zero', { categories: [validCategory({ monthlyTargetMinor: 0 })] }, 'damaged'],
+    ['category target negative', { categories: [validCategory({ monthlyTargetMinor: -500 })] }, 'damaged'],
+    ['category target fractional', { categories: [validCategory({ monthlyTargetMinor: 5.5 })] }, 'damaged'],
+    ['category target NaN', { categories: [validCategory({ monthlyTargetMinor: Number.NaN })] }, 'damaged'],
+    ['category target Infinity', { categories: [validCategory({ monthlyTargetMinor: Number.POSITIVE_INFINITY })] }, 'damaged'],
+    ['category target string', { categories: [validCategory({ monthlyTargetMinor: '500' })] }, 'damaged'],
+    ['category target null', { categories: [validCategory({ monthlyTargetMinor: null })] }, 'damaged'],
     ['entry id missing', { entries: [validEntry({ id: '' })] }, 'damaged'],
     ['entry kind unknown', { entries: [validEntry({ kind: 'refund' })] }, 'damaged'],
     ['entry date invalid', { entries: [validEntry({ date: '2026-02-30' })] }, 'damaged'],
@@ -517,8 +524,12 @@ describe('v1 to v2 migration', () => {
     );
   });
 
-  it('round-trips v2 sides exactly', () => {
+  it('round-trips v3 categories and targets exactly', () => {
     const data = makeData();
+    data.categories[0] = {
+      ...data.categories[0]!,
+      monthlyTargetMinor: 50000,
+    };
     const parsed = parseBackupFile(
       serializeBackup(createBackupFile(data, EXPORTED_AT)),
     );
@@ -530,15 +541,73 @@ describe('v1 to v2 migration', () => {
     );
   });
 
-  it('writes schemaVersion 2 and sorts categories by id', () => {
+  it('writes schemaVersion 3 and sorts categories by id', () => {
     const data = makeData();
     const file = createBackupFile(data, EXPORTED_AT);
 
-    expect(file.schemaVersion).toBe(2);
+    expect(file.schemaVersion).toBe(3);
     expect(file.data.categories.map((category) => category.id)).toEqual([
       'cat_groceries',
       'cat_transport',
     ]);
+  });
+});
+
+describe('v2 to v3 migration', () => {
+  function v2Envelope(data: Record<string, unknown>) {
+    return {
+      format: BACKUP_FORMAT,
+      schemaVersion: 2,
+      exportedAt: EXPORTED_AT.toISOString(),
+      data: dataWith(data),
+    };
+  }
+
+  it('restores a v2 file as v3 with no target properties', () => {
+    const parsed = parseJson(
+      v2Envelope({
+        categories: [
+          validCategory({ id: 'cat_groceries' }),
+          validCategory({ id: 'cat_income', side: 'income' }),
+        ],
+      }),
+    );
+
+    expect(parsed.schemaVersion).toBe(3);
+    expect(parsed.data.categories).toEqual([
+      { id: 'cat_groceries', name: 'Groceries', side: 'expense', archived: false },
+      { id: 'cat_income', name: 'Groceries', side: 'income', archived: false },
+    ]);
+    expect('monthlyTargetMinor' in parsed.data.categories[0]!).toBe(false);
+  });
+
+  it('accepts a valid target carried by a v2 file and rejects an invalid one', () => {
+    const parsed = parseJson(
+      v2Envelope({
+        categories: [validCategory({ monthlyTargetMinor: 25000 })],
+      }),
+    );
+    expect(parsed.data.categories[0]?.monthlyTargetMinor).toBe(25000);
+
+    expectCode(
+      () =>
+        parseJson(
+          v2Envelope({
+            categories: [validCategory({ monthlyTargetMinor: 0 })],
+          }),
+        ),
+      'damaged',
+    );
+  });
+
+  it('parses a v3 category with an absent target without adding the property', () => {
+    const parsed = parseJson(
+      envelope({
+        data: dataWith({ categories: [validCategory()] }),
+      }),
+    );
+
+    expect('monthlyTargetMinor' in parsed.data.categories[0]!).toBe(false);
   });
 });
 

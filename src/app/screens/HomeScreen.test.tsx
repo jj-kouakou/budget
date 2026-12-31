@@ -672,5 +672,91 @@ describe('HomeScreen storage warning', () => {
     expect(screen.queryByText(money(240000))).not.toBeInTheDocument();
     expect(screen.queryByText(money(50000))).not.toBeInTheDocument();
   });
+});
 
+describe('HomeScreen targets', () => {
+  async function setTarget(categoryId: string, targetMinor: number) {
+    const category = (await ledger.listCategories()).find(
+      (row) => row.id === categoryId,
+    );
+    if (category === undefined) {
+      throw new Error(`Missing category ${categoryId}`);
+    }
+    await ledger.updateCategory(categoryId, {
+      name: category.name,
+      side: category.side,
+      monthlyTargetMinor: targetMinor,
+    });
+  }
+
+  it('shows target progress in comparison rows and keeps previous amounts actual', async () => {
+    await setTarget('cat_groceries', 50000);
+    await addExpense(9000, 'cat_groceries', '2026-10-02');
+    await addExpense(42000, 'cat_groceries', '2026-11-02');
+
+    render(<HomeScreen ledger={ledger} month="2026-11" />);
+
+    const row = await screen.findByRole('button', {
+      name: `Groceries, ${formatMonth('2026-11')}: ${money(42000)}, ${formatMonth('2026-10')}: ${money(9000)}, target ${money(50000)}, ${money(8000)} remaining`,
+    });
+    expect(row).toHaveTextContent(
+      `Target ${money(50000)} · ${money(8000)} remaining`,
+    );
+    expect(row).toHaveTextContent(money(9000));
+    expect(row.querySelector('.target-progress')).toHaveTextContent(
+      `Target ${money(50000)} · ${money(8000)} remaining`,
+    );
+  });
+
+  it('shows target progress in current-only rows and explicit over text', async () => {
+    await setTarget('cat_groceries', 50000);
+    await addExpense(55000, 'cat_groceries', '2026-11-02');
+
+    render(<HomeScreen ledger={ledger} month="2026-11" />);
+
+    const row = await screen.findByRole('button', {
+      name: `Groceries, ${money(55000)}, target ${money(50000)}, ${money(5000)} over`,
+    });
+    expect(row).toHaveTextContent(
+      `Target ${money(50000)} · ${money(5000)} over`,
+    );
+    expect(row).toBeEnabled();
+  });
+
+  it('shows and navigates a targeted zero-spend row while keeping untargeted zero rows absent', async () => {
+    const user = userEvent.setup();
+    await setTarget('cat_groceries', 50000);
+    window.location.hash = '#/?m=2026-11';
+    render(<HomeHarness ledger={ledger} />);
+
+    const row = await screen.findByRole('button', {
+      name: `Groceries, ${money(0)}, target ${money(50000)}, ${money(50000)} remaining`,
+    });
+    expect(row).toBeEnabled();
+    expect(row).toHaveTextContent(
+      `Target ${money(50000)} · ${money(50000)} remaining`,
+    );
+    expect(
+      screen.queryByRole('button', { name: /^Transport, / }),
+    ).not.toBeInTheDocument();
+
+    await user.click(row);
+
+    expect(window.location.hash).toBe(
+      '#/category?m=2026-11&c=cat_groceries',
+    );
+  });
+
+  it('keeps untargeted rows free of target text and accessible fragments', async () => {
+    await addExpense(2000, 'cat_groceries', '2026-11-02');
+
+    render(<HomeScreen ledger={ledger} month="2026-11" />);
+
+    const row = await screen.findByRole('button', {
+      name: `Groceries, ${money(2000)}`,
+    });
+    expect(row).toBeEnabled();
+    expect(row.querySelector('.target-progress')).toBeNull();
+    expect(row).not.toHaveTextContent('Target');
+  });
 });

@@ -6,9 +6,10 @@ import {
   isOriginalStarterCategory,
 } from './categories';
 import { isValidLocalDate } from './calendar';
+import { isValidMonthlyTarget } from './targets';
 
 export const BACKUP_FORMAT = 'budget-backup';
-export const BACKUP_SCHEMA_VERSION = 2;
+export const BACKUP_SCHEMA_VERSION = 3;
 
 export interface BackupSettings {
   currency: string;
@@ -98,7 +99,7 @@ function parseCategory(value: unknown): Category {
   if (!isObject(value)) {
     fail('damaged');
   }
-  const { id, name, side, archived } = value;
+  const { id, name, side, archived, monthlyTargetMinor } = value;
   if (!isNonEmptyString(id) || !isNonEmptyString(name)) {
     fail('damaged');
   }
@@ -108,7 +109,14 @@ function parseCategory(value: unknown): Category {
   if (typeof archived !== 'boolean') {
     fail('damaged');
   }
-  return { id, name, side, archived };
+  const category: Category = { id, name, side, archived };
+  if (monthlyTargetMinor !== undefined) {
+    if (!isValidMonthlyTarget(monthlyTargetMinor)) {
+      fail('damaged');
+    }
+    category.monthlyTargetMinor = monthlyTargetMinor;
+  }
+  return category;
 }
 
 function migrateV1ToV2(data: unknown): unknown {
@@ -141,6 +149,12 @@ function migrateV1ToV2(data: unknown): unknown {
 }
 
 MIGRATIONS[1] = migrateV1ToV2;
+
+function migrateV2ToV3(data: unknown): unknown {
+  return data;
+}
+
+MIGRATIONS[2] = migrateV2ToV3;
 
 function parseEntry(value: unknown): Entry {
   if (!isObject(value)) {

@@ -9,6 +9,7 @@ import {
   sideOffers,
   sidesOverlap,
 } from '../domain/categories';
+import { isValidMonthlyTarget } from '../domain/targets';
 import type { BudgetDatabase } from './db';
 import {
   LedgerError,
@@ -25,6 +26,16 @@ function duplicateCategoryMessage(category: Category): string {
   return `A category named “${category.name}” already exists for ${
     category.side === 'expense' ? 'Expenses' : 'Income'
   }.`;
+}
+
+function requireCategoryTarget(value: number): number {
+  if (!isValidMonthlyTarget(value)) {
+    throw new LedgerError(
+      'invalid-category-target',
+      'Enter a positive monthly target.',
+    );
+  }
+  return value;
 }
 
 function missingSuggestedCategories(
@@ -88,6 +99,19 @@ export function createCategoriesApi(db: BudgetDatabase) {
             'Choose Expenses, Income, or Both.',
           );
         }
+        let targetMinor: number | undefined;
+        if (
+          input.monthlyTargetMinor !== undefined &&
+          input.monthlyTargetMinor !== null
+        ) {
+          targetMinor = requireCategoryTarget(input.monthlyTargetMinor);
+          if (!sideOffers(input.side, 'expense')) {
+            throw new LedgerError(
+              'category-target-not-allowed',
+              'Only categories available for expenses can have a monthly target.',
+            );
+          }
+        }
         await requireUniqueCategoryName(trimmed, input.side);
         const category: Category = {
           id: crypto.randomUUID(),
@@ -95,6 +119,9 @@ export function createCategoriesApi(db: BudgetDatabase) {
           side: input.side,
           archived: false,
         };
+        if (targetMinor !== undefined) {
+          category.monthlyTargetMinor = targetMinor;
+        }
         await db.categories.add(category);
         return category;
       });
@@ -116,11 +143,31 @@ export function createCategoriesApi(db: BudgetDatabase) {
             'Choose Expenses, Income, or Both.',
           );
         }
+        let targetMinor: number | undefined;
+        if (input.monthlyTargetMinor === undefined) {
+          targetMinor = row.monthlyTargetMinor;
+        } else if (input.monthlyTargetMinor === null) {
+          targetMinor = undefined;
+        } else {
+          targetMinor = requireCategoryTarget(input.monthlyTargetMinor);
+          if (!sideOffers(input.side, 'expense')) {
+            throw new LedgerError(
+              'category-target-not-allowed',
+              'Only categories available for expenses can have a monthly target.',
+            );
+          }
+        }
         await requireUniqueCategoryName(trimmed, input.side, id);
-        await db.categories.update(id, {
+        const next: Category = {
+          id: row.id,
           name: trimmed,
           side: input.side,
-        });
+          archived: row.archived,
+        };
+        if (targetMinor !== undefined) {
+          next.monthlyTargetMinor = targetMinor;
+        }
+        await db.categories.put(next);
       });
     },
 

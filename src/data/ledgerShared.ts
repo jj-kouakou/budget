@@ -9,6 +9,7 @@ import type {
   MonthKey,
   Settings,
   SuggestedCategory,
+  TargetProgress,
 } from '../domain/types';
 import { isValidLocalDate, todayLocalDate } from '../domain/calendar';
 import type { BackupData } from '../domain/backup';
@@ -38,6 +39,12 @@ export interface CategorizedEntryInput {
 export interface CategoryInput {
   name: string;
   side: CategorySide;
+  /**
+   * undefined: add has no target; update leaves the stored target unchanged
+   * null: remove the target
+   * number: set a positive safe-integer target (must be expense-capable)
+   */
+  monthlyTargetMinor?: number | null;
 }
 
 export interface CategoryUsage {
@@ -88,6 +95,7 @@ export interface CategoryEntries {
   categoryId: string;
   categoryName: string;
   totalMinor: number;
+  target?: TargetProgress;
   rows: EntryListItem[];
 }
 
@@ -99,6 +107,7 @@ export interface CategorySpend {
   name: string;
   amountMinor: number;
   previousAmountMinor: number;
+  target?: TargetProgress;
 }
 
 export interface MonthSummary {
@@ -124,7 +133,9 @@ export type LedgerErrorCode =
   | 'category-side-mismatch'
   | 'unknown-to-account'
   | 'same-transfer-account'
-  | 'invalid-opening-amount';
+  | 'invalid-opening-amount'
+  | 'invalid-category-target'
+  | 'category-target-not-allowed';
 
 export class LedgerError extends Error {
   readonly name = 'LedgerError';

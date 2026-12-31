@@ -1,9 +1,10 @@
-import type { Account, MonthKey } from '../domain/types';
+import type { Account, Category, MonthKey } from '../domain/types';
 import {
   MIN_MONTH,
   addMonths,
   isValidMonthKey,
 } from '../domain/calendar';
+import { targetProgressFor, visibleExpenseTarget } from '../domain/targets';
 import type { BudgetDatabase } from './db';
 import {
   UNCATEGORIZED_CATEGORY_ID,
@@ -44,30 +45,47 @@ export function createReportsApi(db: BudgetDatabase) {
         const currentTotals = expenseTotals(currentEntries);
         const previousTotals = expenseTotals(previousEntries);
 
-        const categoryIds = [
-          ...new Set([...currentTotals.keys(), ...previousTotals.keys()]),
-        ];
-        const namedIds = categoryIds.filter(
-          (id) => id !== UNCATEGORIZED_CATEGORY_ID,
+        const categories = await db.categories.toArray();
+        const categoryById = new Map(
+          categories.map((category) => [category.id, category]),
         );
-        const categories = await db.categories.bulkGet(namedIds);
-        const names = new Map<string, string>();
-        categories.forEach((category, index) => {
-          const categoryId = namedIds[index];
-          if (category && categoryId !== undefined) {
-            names.set(categoryId, category.name);
-          }
-        });
+        const targetedIds = categories
+          .filter((category) => visibleExpenseTarget(category) !== undefined)
+          .map((category) => category.id);
+        const categoryIds = [
+          ...new Set([
+            ...currentTotals.keys(),
+            ...previousTotals.keys(),
+            ...targetedIds,
+          ]),
+        ];
 
-        const rows: CategorySpend[] = categoryIds.map((categoryId) => ({
-          categoryId,
-          name:
+        const rows: CategorySpend[] = categoryIds.map((categoryId) => {
+          const category =
             categoryId === UNCATEGORIZED_CATEGORY_ID
-              ? UNCATEGORIZED_LABEL
-              : (names.get(categoryId) ?? UNCATEGORIZED_LABEL),
-          amountMinor: currentTotals.get(categoryId) ?? 0,
-          previousAmountMinor: previousTotals.get(categoryId) ?? 0,
-        }));
+              ? undefined
+              : categoryById.get(categoryId);
+          const amountMinor = currentTotals.get(categoryId) ?? 0;
+          const row: CategorySpend = {
+            categoryId,
+            name:
+              categoryId === UNCATEGORIZED_CATEGORY_ID
+                ? UNCATEGORIZED_LABEL
+                : (category?.name ?? UNCATEGORIZED_LABEL),
+            amountMinor,
+            previousAmountMinor: previousTotals.get(categoryId) ?? 0,
+          };
+          if (categoryId !== UNCATEGORIZED_CATEGORY_ID) {
+            const target = targetProgressFor(
+              visibleExpenseTarget(category),
+              amountMinor,
+            );
+            if (target !== undefined) {
+              row.target = target;
+            }
+          }
+          return row;
+        });
         rows.sort(compareSummaryRows);
 
         return {
@@ -124,11 +142,12 @@ export function createReportsApi(db: BudgetDatabase) {
             }
           });
 
+          let category: Category | undefined;
           let categoryName: string;
           if (categoryId === UNCATEGORIZED_CATEGORY_ID) {
             categoryName = UNCATEGORIZED_LABEL;
           } else {
-            const category = await db.categories.get(categoryId);
+            category = await db.categories.get(categoryId);
             categoryName = category?.name ?? UNCATEGORIZED_LABEL;
           }
 
@@ -144,16 +163,27 @@ export function createReportsApi(db: BudgetDatabase) {
             };
           });
 
-          return {
+          const totalMinor = rows.reduce(
+            (sum, row) => sum + row.amountMinor,
+            0,
+          );
+          const result: CategoryEntries = {
             month,
             categoryId,
             categoryName,
-            totalMinor: rows.reduce(
-              (sum, row) => sum + row.amountMinor,
-              0,
-            ),
+            totalMinor,
             rows,
           };
+          if (categoryId !== UNCATEGORIZED_CATEGORY_ID) {
+            const target = targetProgressFor(
+              visibleExpenseTarget(category),
+              totalMinor,
+            );
+            if (target !== undefined) {
+              result.target = target;
+            }
+          }
+          return result;
         },
       );
     },

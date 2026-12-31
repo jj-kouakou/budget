@@ -678,4 +678,254 @@ describe('CategoriesScreen', () => {
       screen.queryByRole('button', { name: /Add suggested categories/ }),
     ).not.toBeInTheDocument();
   });
+
+  it('shows the add target field for expense and both, hides it for income, and retains the text', async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+    const form = addForm();
+
+    expect(
+      within(form).getByLabelText('Monthly target (optional)'),
+    ).toBeInTheDocument();
+    await user.type(within(form).getByLabelText('Monthly target (optional)'), '500');
+
+    await user.click(within(form).getByRole('button', { name: 'Both' }));
+    expect(
+      within(form).getByLabelText('Monthly target (optional)'),
+    ).toHaveValue('500');
+
+    await user.click(within(form).getByRole('button', { name: 'Income' }));
+    expect(
+      within(form).queryByLabelText('Monthly target (optional)'),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(form).getByRole('button', { name: 'Both' }));
+    expect(
+      within(form).getByLabelText('Monthly target (optional)'),
+    ).toHaveValue('500');
+  });
+
+  it('adds a target, clears the form, and leaves blank targets absent', async () => {
+    const user = userEvent.setup();
+    const ledger = createLedger(db);
+    await renderScreen();
+    const form = addForm();
+
+    await user.type(screen.getByLabelText('Category name'), 'Coffee');
+    await user.type(within(form).getByLabelText('Monthly target (optional)'), '500');
+    await user.click(screen.getByRole('button', { name: 'Add category' }));
+
+    await waitFor(() =>
+      expect(within(groupFor('Expenses')).getByText('Coffee')).toBeInTheDocument(),
+    );
+    const coffee = (await ledger.listCategories()).find(
+      (category) => category.name === 'Coffee',
+    );
+    expect(coffee?.monthlyTargetMinor).toBe(50000);
+    expect(screen.getByLabelText('Category name')).toHaveValue('');
+    expect(
+      within(form).getByLabelText('Monthly target (optional)'),
+    ).toHaveValue('');
+    expect(screen.getByLabelText('Category name')).toHaveFocus();
+
+    await user.type(screen.getByLabelText('Category name'), 'Tea');
+    await user.click(screen.getByRole('button', { name: 'Add category' }));
+    await waitFor(() =>
+      expect(within(groupFor('Expenses')).getByText('Tea')).toBeInTheDocument(),
+    );
+    const tea = (await ledger.listCategories()).find(
+      (category) => category.name === 'Tea',
+    );
+    expect(tea).toBeDefined();
+    expect('monthlyTargetMinor' in tea!).toBe(false);
+  });
+
+  it('rejects invalid add target input without writing', async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+    const form = addForm();
+
+    await user.type(screen.getByLabelText('Category name'), 'Coffee');
+    await user.type(within(form).getByLabelText('Monthly target (optional)'), '0');
+    await user.click(screen.getByRole('button', { name: 'Add category' }));
+
+    expect(
+      await screen.findByText('Enter a positive monthly target.'),
+    ).toBeInTheDocument();
+    expect(await db.categories.count()).toBe(13);
+    expect(screen.getByLabelText('Category name')).toHaveValue('Coffee');
+  });
+
+  it('initializes, validates, updates, and clears a target in edit', async () => {
+    const user = userEvent.setup();
+    const ledger = createLedger(db);
+    await ledger.updateCategory('cat_groceries', {
+      name: 'Groceries',
+      side: 'expense',
+      monthlyTargetMinor: 50000,
+    });
+    await renderScreen();
+
+    let row = rowFor('Groceries');
+    await user.click(within(row).getByRole('button', { name: 'Rename' }));
+    let target = within(row).getByLabelText(
+      'Monthly target (optional) for Groceries',
+    );
+    expect(target).toHaveValue('500.00');
+
+    await user.clear(target);
+    await user.type(target, 'abc');
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText('Enter a positive monthly target.'),
+    ).toBeInTheDocument();
+    expect((await db.categories.get('cat_groceries'))?.monthlyTargetMinor).toBe(
+      50000,
+    );
+
+    target = within(row).getByLabelText(
+      'Monthly target (optional) for Groceries',
+    );
+    await user.clear(target);
+    await user.type(target, '750');
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(
+        within(rowFor('Groceries')).queryByLabelText(
+          'Monthly target (optional) for Groceries',
+        ),
+      ).not.toBeInTheDocument(),
+    );
+    expect((await db.categories.get('cat_groceries'))?.monthlyTargetMinor).toBe(
+      75000,
+    );
+
+    row = rowFor('Groceries');
+    await user.click(within(row).getByRole('button', { name: 'Rename' }));
+    target = within(row).getByLabelText(
+      'Monthly target (optional) for Groceries',
+    );
+    await user.clear(target);
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(
+        within(rowFor('Groceries')).queryByLabelText(
+          'Monthly target (optional) for Groceries',
+        ),
+      ).not.toBeInTheDocument(),
+    );
+    const cleared = await db.categories.get('cat_groceries');
+    expect('monthlyTargetMinor' in cleared!).toBe(false);
+  });
+
+  it('preserves a hidden target when editing a name on an income category and restores it on an expense side', async () => {
+    const user = userEvent.setup();
+    const ledger = createLedger(db);
+    await ledger.updateCategory('cat_groceries', {
+      name: 'Groceries',
+      side: 'expense',
+      monthlyTargetMinor: 50000,
+    });
+    await ledger.updateCategory('cat_groceries', {
+      name: 'Groceries',
+      side: 'income',
+    });
+    await renderScreen();
+
+    let row = rowFor('Groceries');
+    await user.click(within(row).getByRole('button', { name: 'Rename' }));
+    expect(
+      within(row).queryByLabelText('Monthly target (optional) for Groceries'),
+    ).not.toBeInTheDocument();
+    const nameInput = within(row).getByLabelText('Rename Groceries');
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Groceries money');
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(
+        within(groupFor('Income')).getByText('Groceries money'),
+      ).toBeInTheDocument(),
+    );
+    expect(await db.categories.get('cat_groceries')).toMatchObject({
+      name: 'Groceries money',
+      side: 'income',
+      monthlyTargetMinor: 50000,
+    });
+
+    row = rowFor('Groceries money');
+    await user.click(within(row).getByRole('button', { name: 'Rename' }));
+    await user.click(within(row).getByRole('button', { name: 'Expenses' }));
+    expect(
+      within(row).getByLabelText(
+        'Monthly target (optional) for Groceries money',
+      ),
+    ).toHaveValue('500.00');
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(
+        within(groupFor('Expenses')).getByText('Groceries money'),
+      ).toBeInTheDocument(),
+    );
+    expect(await db.categories.get('cat_groceries')).toMatchObject({
+      side: 'expense',
+      monthlyTargetMinor: 50000,
+    });
+  });
+
+  it('keeps the target semantics through the side-change warning and cancel', async () => {
+    const user = userEvent.setup();
+    const ledger = createLedger(db);
+    const account = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: account.id,
+      date: '2026-10-14',
+    });
+    await ledger.updateCategory('cat_groceries', {
+      name: 'Groceries',
+      side: 'expense',
+      monthlyTargetMinor: 50000,
+    });
+    await renderScreen();
+
+    const row = rowFor('Groceries');
+    await user.click(within(row).getByRole('button', { name: 'Rename' }));
+    const nameInput = within(row).getByLabelText('Rename Groceries');
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Food');
+    await user.click(within(row).getByRole('button', { name: 'Income' }));
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+
+    const warning = await screen.findByRole('group', {
+      name: 'Confirm category side change',
+    });
+    expect(warning).toHaveTextContent('“Groceries” has 1 expense entry.');
+    await user.click(within(warning).getByRole('button', { name: 'Cancel' }));
+    expect(within(row).getByLabelText('Rename Groceries')).toHaveValue('Food');
+    await user.click(within(row).getByRole('button', { name: 'Expenses' }));
+    expect(
+      within(row).getByLabelText('Monthly target (optional) for Groceries'),
+    ).toHaveValue('500.00');
+
+    await user.click(within(row).getByRole('button', { name: 'Income' }));
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+    const again = await screen.findByRole('group', {
+      name: 'Confirm category side change',
+    });
+    await user.click(within(again).getByRole('button', { name: 'Save anyway' }));
+
+    await waitFor(() =>
+      expect(within(groupFor('Income')).getByText('Food')).toBeInTheDocument(),
+    );
+    expect(await db.categories.get('cat_groceries')).toMatchObject({
+      name: 'Food',
+      side: 'income',
+      monthlyTargetMinor: 50000,
+    });
+  });
 });

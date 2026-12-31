@@ -18,6 +18,12 @@ export interface Category {
   name: string; // display name
   side: CategorySide; // which entry kinds may use it
   archived: boolean;
+  monthlyTargetMinor?: number; // positive safe integer; absent when none
+}
+
+export interface TargetProgress {
+  targetMinor: number;
+  remainingMinor: number; // targetMinor - spentMinor; negative means over
 }
 
 export interface SuggestedCategory {

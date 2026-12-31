@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { formatMonth } from '../../domain/calendar';
+import { formatAmount } from '../../domain/money';
 import type { Account } from '../../domain/types';
 import { BudgetDatabase } from '../../data/db';
 import { createLedger } from '../../data/ledger';
@@ -36,6 +37,10 @@ async function addExpense(
     accountId,
     date,
   });
+}
+
+function money(amountMinor: number): string {
+  return formatAmount(amountMinor, 'CAD', 2);
 }
 
 describe('CategoryEntriesScreen', () => {
@@ -138,6 +143,78 @@ describe('CategoryEntriesScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(window.location.hash).toBe('#/?m=2026-11');
+  });
+
+  it('shows target progress above entries for a targeted category', async () => {
+    await ledger.updateCategory('cat_groceries', {
+      name: 'Groceries',
+      side: 'expense',
+      monthlyTargetMinor: 50000,
+    });
+    await addExpense(42000, 'cat_groceries', '2026-11-02');
+    window.location.hash = '#/category?m=2026-11&c=cat_groceries';
+    render(<App ledger={ledger} />);
+
+    expect(
+      await screen.findByText(
+        `Target ${money(50000)} · ${money(8000)} remaining`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(`Target ${money(50000)} · ${money(8000)} remaining`),
+    ).toHaveClass('target-progress');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('shows target progress with the empty message for a targeted category with no entries', async () => {
+    await ledger.updateCategory('cat_transport', {
+      name: 'Transport',
+      side: 'expense',
+      monthlyTargetMinor: 20000,
+    });
+    window.location.hash = '#/category?m=2026-11&c=cat_transport';
+    render(<App ledger={ledger} />);
+
+    expect(
+      await screen.findByText(
+        `Target ${money(20000)} · ${money(20000)} remaining`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('No entries in this category this month.'),
+    ).toBeInTheDocument();
+  });
+
+  it('hides target progress for untargeted, archived, and income-only categories', async () => {
+    await ledger.updateCategory('cat_groceries', {
+      name: 'Groceries',
+      side: 'expense',
+      monthlyTargetMinor: 50000,
+    });
+    await ledger.setCategoryArchived('cat_groceries', true);
+    window.location.hash = '#/category?m=2026-11&c=cat_groceries';
+    const archivedView = render(<App ledger={ledger} />);
+    expect(
+      await screen.findByText('No entries in this category this month.'),
+    ).toBeInTheDocument();
+    expect(document.querySelector('.target-progress')).toBeNull();
+    archivedView.unmount();
+
+    await ledger.updateCategory('cat_fun', {
+      name: 'Fun',
+      side: 'expense',
+      monthlyTargetMinor: 10000,
+    });
+    await ledger.updateCategory('cat_fun', {
+      name: 'Fun',
+      side: 'income',
+    });
+    window.location.hash = '#/category?m=2026-11&c=cat_fun';
+    render(<App ledger={ledger} />);
+    expect(
+      await screen.findByText('No entries in this category this month.'),
+    ).toBeInTheDocument();
+    expect(document.querySelector('.target-progress')).toBeNull();
   });
 
   it('always shows the account type', async () => {

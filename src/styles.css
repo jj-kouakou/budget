@@ -284,6 +284,7 @@ select {
 
 .category-list li button {
   display: flex;
+  flex-wrap: wrap;
   width: 100%;
   justify-content: space-between;
   gap: 1rem;
@@ -291,6 +292,18 @@ select {
   border: 0;
   background: transparent;
   text-align: left;
+}
+
+.target-progress {
+  flex-basis: 100%;
+  color: #475569;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.home-comparison .target-progress {
+  grid-column: 1 / -1;
 }
 
 .entry-list {
@@ -457,7 +470,8 @@ select {
 
 @media (prefers-color-scheme: dark) {
   .home-comparison .comparison-header,
-  .comparison-note {
+  .comparison-note,
+  .target-progress {
     color: #94a3b8;
   }
 }

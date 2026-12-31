@@ -515,6 +515,54 @@ describe('BackupScreen restore confirm', () => {
     });
   });
 
+  it('restores a v3 target and a v2 backup without targets', async () => {
+    const user = userEvent.setup();
+    const view = render(
+      <BackupScreen ledger={ledger} onRestored={vi.fn()} />,
+    );
+    await screen.findByText('No backup yet.');
+    await uploadBackup(
+      backupText(
+        backupData({
+          categories: [
+            {
+              id: 'cat_food',
+              name: 'Food',
+              side: 'expense',
+              archived: false,
+              monthlyTargetMinor: 50000,
+            },
+          ],
+        }),
+      ),
+    );
+    await screen.findByRole('heading', { name: 'Restore this backup?' });
+    await user.click(screen.getByRole('button', { name: 'Restore backup' }));
+    await waitFor(async () => {
+      expect((await db.categories.get('cat_food'))?.monthlyTargetMinor).toBe(
+        50000,
+      );
+    });
+    view.unmount();
+
+    const v2 = JSON.stringify({
+      format: BACKUP_FORMAT,
+      schemaVersion: 2,
+      exportedAt: '2026-11-09T08:00:00.000Z',
+      data: backupData(),
+    });
+    render(<BackupScreen ledger={ledger} onRestored={vi.fn()} />);
+    await screen.findByText('No backup yet.');
+    await uploadBackup(v2);
+    await screen.findByRole('heading', { name: 'Restore this backup?' });
+    await user.click(screen.getByRole('button', { name: 'Restore backup' }));
+    await waitFor(async () => {
+      expect((await db.categories.get('cat_food'))?.name).toBe('Food');
+    });
+    const restored = await db.categories.get('cat_food');
+    expect('monthlyTargetMinor' in restored!).toBe(false);
+  });
+
   it('keeps the preview and the previous ledger when the write fails', async () => {
     const data = backupData({
       entries: [backupData().entries[0]!, backupData().entries[0]!],
