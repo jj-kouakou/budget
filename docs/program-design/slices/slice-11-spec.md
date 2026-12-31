@@ -1,7 +1,8 @@
 # Slice 11 Program Design Spec — Monthly category targets
 
 - **Gate:** Slice Program Design (workflow step 5).
-- **Status:** program design decided 2026-12-30; build pending.
+- **Status:** program design decided 2026-12-30; built and reviewed
+  2026-12-30; close-out pending.
 - **Sources:** `docs/product/slices/slice-11-scope.md`,
   `docs/architecture/slices/slice-11-architecture.md`,
   `docs/agents/slice-11-architecture-handoff.md`,

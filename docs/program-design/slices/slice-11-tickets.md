@@ -1,7 +1,8 @@
 # Slice 11 Tickets — Monthly category targets
 
 - **Gate:** Ticket Breakdown (workflow step 6).
-- **Status:** tickets defined 2026-12-30; build pending.
+- **Status:** tickets defined 2026-12-30; built and reviewed 2026-12-30;
+  close-out pending.
 - **Spec:** `docs/program-design/slices/slice-11-spec.md`.
 - **Scope:** `docs/product/slices/slice-11-scope.md`.
 - **Architecture:** `docs/architecture/slices/slice-11-architecture.md`.
@@ -83,10 +84,10 @@ unchanged because the new category property is optional.
 
 **Acceptance**
 
-- [ ] `domain/targets.ts` has no Dexie or React import and matches §5.2.
-- [ ] `Category` and `TargetProgress` types match §5.1.
-- [ ] No existing runtime behavior or fixture changed.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] `domain/targets.ts` has no Dexie or React import and matches §5.2.
+- [x] `Category` and `TargetProgress` types match §5.1.
+- [x] No existing runtime behavior or fixture changed.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -141,12 +142,12 @@ with its existing newer-version message.
 
 **Acceptance**
 
-- [ ] `BACKUP_SCHEMA_VERSION` is `3`; v2 backups restore without targets.
-- [ ] v3 target values round-trip exactly; invalid targets are `damaged`.
-- [ ] A v4 file reports `newer-version`; older apps would refuse v3 with the
+- [x] `BACKUP_SCHEMA_VERSION` is `3`; v2 backups restore without targets.
+- [x] v3 target values round-trip exactly; invalid targets are `damaged`.
+- [x] A v4 file reports `newer-version`; older apps would refuse v3 with the
       same mechanism.
-- [ ] No target can be written into a v2 envelope by the new app.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] No target can be written into a v2 envelope by the new app.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -213,13 +214,13 @@ category row only; hidden targets survive archive and Income-side changes.
 
 **Acceptance**
 
-- [ ] Add/update semantics match §5.4 exactly.
-- [ ] Clearing removes the property; archive/side changes preserve hidden
+- [x] Add/update semantics match §5.4 exactly.
+- [x] Clearing removes the property; archive/side changes preserve hidden
       targets.
-- [ ] Invalid targets and Income-side explicit targets produce the exact
+- [x] Invalid targets and Income-side explicit targets produce the exact
       error codes.
-- [ ] No entry is read or written by category writes.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] No entry is read or written by category writes.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -278,13 +279,13 @@ values, ordering, and untargeted row shapes stay unchanged.
 
 **Acceptance**
 
-- [ ] `monthSummary` target progress matches §5.5 and includes targeted zero
+- [x] `monthSummary` target progress matches §5.5 and includes targeted zero
       rows only.
-- [ ] `categoryEntries` target progress matches §5.5.
-- [ ] Totals, previous values, ordering, and untargeted row shapes are
+- [x] `categoryEntries` target progress matches §5.5.
+- [x] Totals, previous values, ordering, and untargeted row shapes are
       unchanged.
-- [ ] No target visibility logic is duplicated in screens.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] No target visibility logic is duplicated in screens.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -351,12 +352,12 @@ side-change warning.
 
 **Acceptance**
 
-- [ ] Add/edit target field visibility and copy match §6.2 and §6.5.
-- [ ] Blank/clear/preserve semantics reach the ledger correctly.
-- [ ] Invalid input never calls the ledger; ledger errors map to exact copy.
-- [ ] Hidden targets survive name/side edits and warning confirmation.
-- [ ] Existing Categories behavior is unchanged.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] Add/edit target field visibility and copy match §6.2 and §6.5.
+- [x] Blank/clear/preserve semantics reach the ledger correctly.
+- [x] Invalid input never calls the ledger; ledger errors map to exact copy.
+- [x] Hidden targets survive name/side edits and warning confirmation.
+- [x] Existing Categories behavior is unchanged.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -410,11 +411,11 @@ zero-spend rows are tappable; untargeted rows and the headline are unchanged.
 
 **Acceptance**
 
-- [ ] One shared formatter produces exact copy from §6.1.
-- [ ] Home shows target progress for both list variants and target zero rows.
-- [ ] Untargeted rows and all existing report numbers are unchanged.
-- [ ] 320px layout has no horizontal scroll in tests/styles.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] One shared formatter produces exact copy from §6.1.
+- [x] Home shows target progress for both list variants and target zero rows.
+- [x] Untargeted rows and all existing report numbers are unchanged.
+- [x] 320px layout has no horizontal scroll in tests/styles.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -450,11 +451,11 @@ navigation unchanged.
 
 **Acceptance**
 
-- [ ] Target progress appears only when `entries.target` exists.
-- [ ] Copy matches the shared formatter and Home.
-- [ ] Entry list, empty state, back navigation, and accessibility remain
+- [x] Target progress appears only when `entries.target` exists.
+- [x] Copy matches the shared formatter and Home.
+- [x] Entry list, empty state, back navigation, and accessibility remain
       unchanged.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -508,15 +509,15 @@ divergence is found.
 
 **Acceptance**
 
-- [ ] Tickets 1–7 pass their tests.
-- [ ] `npm test`, `npm run typecheck`, and `npm run build` pass.
-- [ ] Target setup/clear, Home/detail progress, hidden target preservation,
+- [x] Tickets 1–7 pass their tests.
+- [x] `npm test`, `npm run typecheck`, and `npm run build` pass.
+- [x] Target setup/clear, Home/detail progress, hidden target preservation,
       and backup v3/v2 restore are covered by tests.
-- [ ] 320px has no horizontal scroll; quick-add path is unchanged.
-- [ ] `docs/agents/slice-11-build-handoff.md` records manual evidence and
+- [x] 320px has no horizontal scroll; quick-add path is unchanged.
+- [x] `docs/agents/slice-11-build-handoff.md` records manual evidence and
       limits.
-- [ ] `SCHEMA_VERSION` is `1`; `BACKUP_SCHEMA_VERSION` is `3`.
-- [ ] No deploy until ticket 8 passes.
+- [x] `SCHEMA_VERSION` is `1`; `BACKUP_SCHEMA_VERSION` is `3`.
+- [x] No deploy until ticket 8 passes.
 
 ---
 
