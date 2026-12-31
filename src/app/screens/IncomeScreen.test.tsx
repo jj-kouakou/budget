@@ -61,7 +61,9 @@ describe('IncomeScreen', () => {
     expect(
       screen.queryByRole('button', { name: 'Add income' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Back' }),
+    ).not.toBeInTheDocument();
 
     await user.click(
       screen.getByRole('button', { name: 'Add your first income' }),
@@ -205,15 +207,12 @@ describe('IncomeScreen', () => {
     ).toBeInTheDocument();
   });
 
-  it('navigates home on Back at the current month', async () => {
-    const user = userEvent.setup();
-
+  it('does not render its own Back button', async () => {
     await renderList();
-    await user.click(screen.getByRole('button', { name: 'Back' }));
 
-    expect(window.location.hash).toBe(
-      `#/?m=${monthOf(todayLocalDate())}`,
-    );
+    expect(
+      screen.queryByRole('button', { name: 'Back' }),
+    ).not.toBeInTheDocument();
   });
 
   it('does not show a total, month controls, or filters', async () => {

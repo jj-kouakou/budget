@@ -1,10 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Account, Settings } from '../../domain/types';
-import { monthOf, todayLocalDate } from '../../domain/calendar';
 import { formatAmount } from '../../domain/money';
 import type { Ledger, TransferListItem } from '../../data/ledger';
 import { accountWithTypeLabel } from '../labels';
-import { navigate } from '../router';
+import { navigate } from '../navigation';
 
 type TransfersListState =
   | { kind: 'loading' }
@@ -134,16 +133,6 @@ export function TransfersScreen({ ledger }: { ledger: Ledger }) {
         </div>
       ) : null}
 
-      <div className="actions">
-        <button
-          type="button"
-          onClick={() =>
-            navigate({ name: 'home', month: monthOf(todayLocalDate()) })
-          }
-        >
-          Back
-        </button>
-      </div>
     </section>
   );
 }

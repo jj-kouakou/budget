@@ -12,7 +12,7 @@ import type {
   Ledger,
   MonthSummary,
 } from '../../data/ledger';
-import { navigate } from '../router';
+import { navigate } from '../navigation';
 import { useStorageStatus } from '../storage';
 import { targetProgressCopy } from '../targetProgress';
 

@@ -15,7 +15,7 @@ import {
 } from '../../domain/backup';
 import type { BackupErrorCode, BackupFile } from '../../domain/backup';
 import type { Ledger } from '../../data/ledger';
-import { navigate } from '../router';
+import { navigate } from '../navigation';
 import { saveBackupFile } from '../saveBackupFile';
 import type { SaveOutcome } from '../saveBackupFile';
 import { useStorageStatus } from '../storage';

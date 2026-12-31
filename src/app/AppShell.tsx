@@ -5,18 +5,22 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { AppMenu } from './AppMenu';
+import { AppNavBar } from './AppNavBar';
+import { MoreMenu, isMoreRoute } from './MoreMenu';
+import {
+  backFallbackFor,
+  goBack,
+  homeTabRoute,
+  isFormRoute,
+  mainSectionFor,
+  navigate,
+  pushMoreMenuEntry,
+  rememberHomeMonth,
+  useScrollRestoration,
+  type NavTarget,
+} from './navigation';
 import type { Route } from './router';
-import { navigate } from './router';
-
-function showsActionBar(route: Route): boolean {
-  return (
-    route.name !== 'add' &&
-    route.name !== 'add-income' &&
-    route.name !== 'add-transfer' &&
-    route.name !== 'entry'
-  );
-}
+import { routeToHash } from './router';
 
 export function AppShell({
   route,
@@ -25,33 +29,51 @@ export function AppShell({
   route: Route;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreTriggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const showBar = showsActionBar(route);
+  const restoreMoreRef = useRef<(() => void) | null>(null);
+  const showChrome = !isFormRoute(route);
+  const activeSection = mainSectionFor(route);
+  const moreActive = isMoreRoute(route);
+  const backFallback = backFallbackFor(route);
 
-  function openMenu() {
-    if (open) {
+  useScrollRestoration(routeToHash(route));
+
+  useEffect(() => {
+    if (route.name === 'home') {
+      rememberHomeMonth(route.month);
+    }
+  }, [route]);
+
+  function openMore() {
+    if (moreOpen) {
       return;
     }
-    window.history.pushState({ appMenu: true }, '');
-    setOpen(true);
+    restoreMoreRef.current = pushMoreMenuEntry();
+    setMoreOpen(true);
   }
 
-  function closeMenu(options?: { fromPopState?: boolean }) {
-    if (!open) {
+  function closeMore(options?: { fromPopState?: boolean }) {
+    if (!moreOpen) {
       return;
     }
-    if (!options?.fromPopState && window.history.state?.appMenu === true) {
-      window.history.replaceState(null, '');
+    if (!options?.fromPopState) {
+      restoreMoreRef.current?.();
     }
-    setOpen(false);
-    triggerRef.current?.focus();
+    restoreMoreRef.current = null;
+    setMoreOpen(false);
+    moreTriggerRef.current?.focus();
+  }
+
+  function selectMore(target: Route) {
+    closeMore();
+    navigate(target);
   }
 
   useEffect(() => {
-    if (!open) {
+    if (!moreOpen) {
       return;
     }
     const previousOverflow = document.body.style.overflow;
@@ -60,25 +82,25 @@ export function AppShell({
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [open]);
+  }, [moreOpen]);
 
   useEffect(() => {
-    if (!open) {
+    if (!moreOpen) {
       return;
     }
-    const onPop = () => closeMenu({ fromPopState: true });
+    const onPop = () => closeMore({ fromPopState: true });
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, [open]);
+  }, [moreOpen]);
 
   useEffect(() => {
-    closeMenu();
+    closeMore();
   }, [route.name]);
 
   function handleDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
       event.preventDefault();
-      closeMenu();
+      closeMore();
       return;
     }
     if (event.key !== 'Tab') {
@@ -106,52 +128,80 @@ export function AppShell({
     }
   }
 
+  function selectNav(target: NavTarget) {
+    if (target === 'add') {
+      navigate({ name: 'add' });
+      return;
+    }
+    if (target === 'home') {
+      const next = homeTabRoute(route);
+      if (next !== null) {
+        navigate(next);
+      }
+      return;
+    }
+    if (route.name === target) {
+      return;
+    }
+    if (target === 'income') {
+      navigate({ name: 'income' });
+    } else if (target === 'transfers') {
+      navigate({ name: 'transfers' });
+    } else {
+      navigate({ name: 'accounts' });
+    }
+  }
+
   return (
-    <div className={showBar ? 'app-shell app-shell--with-bar' : 'app-shell'}>
-      {showBar ? (
-        <header className="app-bar">
-          <div className="app-bar-inner">
-            <button
-              type="button"
-              className="button-primary app-bar-add"
-              onClick={() => navigate({ name: 'add' })}
-            >
-              Add expense
-            </button>
-            <button
-              ref={triggerRef}
-              type="button"
-              className="app-bar-menu"
-              aria-label="Menu"
-              aria-haspopup="dialog"
-              aria-expanded={open}
-              aria-controls="app-menu"
-              onClick={() => (open ? closeMenu() : openMenu())}
-            >
-              Menu
-            </button>
-          </div>
-          {open ? (
-            <>
-              <div
-                className="app-menu-backdrop"
-                onClick={() => closeMenu()}
-                aria-hidden="true"
-              />
-              <AppMenu
-                onClose={closeMenu}
-                onSelect={(target) => {
-                  closeMenu();
-                  navigate(target);
-                }}
-                closeRef={closeRef}
-                dialogRef={dialogRef}
-                onKeyDown={handleDialogKeyDown}
-              />
-            </>
-          ) : null}
-        </header>
+    <div className={showChrome ? 'app-shell app-shell--with-nav' : 'app-shell'}>
+      {showChrome ? (
+        <AppNavBar current={activeSection} onSelect={selectNav} />
       ) : null}
+      <header className="app-topbar">
+        <div className="app-topbar-back">
+          {backFallback !== null ? (
+            <button
+              type="button"
+              className="app-back"
+              onClick={() => goBack(backFallback)}
+            >
+              Back
+            </button>
+          ) : null}
+        </div>
+        <div className="app-topbar-more">
+          {showChrome ? (
+            <button
+              ref={moreTriggerRef}
+              type="button"
+              className="app-more"
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+              aria-controls="more-menu"
+              aria-current={moreActive ? 'page' : undefined}
+              onClick={moreOpen ? () => closeMore() : openMore}
+            >
+              More
+            </button>
+          ) : null}
+        </div>
+        {moreOpen ? (
+          <>
+            <div
+              className="more-menu-backdrop"
+              onClick={() => closeMore()}
+              aria-hidden="true"
+            />
+            <MoreMenu
+              onClose={() => closeMore()}
+              onSelect={selectMore}
+              closeRef={closeRef}
+              dialogRef={dialogRef}
+              onKeyDown={handleDialogKeyDown}
+            />
+          </>
+        ) : null}
+      </header>
       <main className="app-content">{children}</main>
     </div>
   );

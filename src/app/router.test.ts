@@ -1,9 +1,15 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { navigate, parseHash, routeToHash, useHashRoute } from './router';
+import {
+  NAVIGATE_EVENT,
+  parseHash,
+  routeToHash,
+  useHashRoute,
+} from './router';
 
 beforeEach(() => {
   window.location.hash = '';
+  window.history.replaceState(null, '');
 });
 
 describe('parseHash', () => {
@@ -118,33 +124,6 @@ describe('routeToHash', () => {
   });
 });
 
-describe('navigate', () => {
-  it('sets the hash', () => {
-    navigate({ name: 'add' });
-    expect(window.location.hash).toBe('#/add');
-  });
-
-  it('replaces the hash', () => {
-    window.location.hash = '#/add';
-    navigate({ name: 'accounts' }, { replace: true });
-    expect(window.location.hash).toBe('#/accounts');
-  });
-
-  it('does nothing when assigning the current hash', () => {
-    window.location.hash = '#/add';
-    let events = 0;
-    const listener = () => {
-      events += 1;
-    };
-    window.addEventListener('hashchange', listener);
-
-    navigate({ name: 'add' });
-
-    window.removeEventListener('hashchange', listener);
-    expect(events).toBe(0);
-  });
-});
-
 describe('useHashRoute', () => {
   it('parses the current hash and updates on hashchange', () => {
     window.location.hash = '#/?m=2025-01';
@@ -158,5 +137,41 @@ describe('useHashRoute', () => {
     });
 
     expect(result.current).toEqual({ name: 'add' });
+  });
+
+  it('updates on popstate', () => {
+    window.location.hash = '#/?m=2025-01';
+    const { result } = renderHook(() => useHashRoute());
+
+    act(() => {
+      window.location.hash = '#/income';
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    expect(result.current).toEqual({ name: 'income' });
+  });
+
+  it('updates on app:navigate', () => {
+    window.location.hash = '#/?m=2025-01';
+    const { result } = renderHook(() => useHashRoute());
+
+    act(() => {
+      window.location.hash = '#/transfers';
+      window.dispatchEvent(new Event(NAVIGATE_EVENT));
+    });
+
+    expect(result.current).toEqual({ name: 'transfers' });
+  });
+
+  it('ignores events when the hash did not change', () => {
+    window.location.hash = '#/income';
+    const { result } = renderHook(() => useHashRoute());
+    const before = result.current;
+
+    act(() => {
+      window.dispatchEvent(new Event(NAVIGATE_EVENT));
+    });
+
+    expect(result.current).toBe(before);
   });
 });

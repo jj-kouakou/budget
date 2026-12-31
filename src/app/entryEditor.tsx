@@ -21,7 +21,7 @@ import { TransferFields } from './transferForm';
 import { entryFieldErrors } from './entryFieldErrors';
 import type { EntryFieldErrors } from './entryFieldErrors';
 import { accountWithTypeLabel } from './labels';
-import { navigate } from './router';
+import { navigate } from './navigation';
 
 export type EditableEntryKind = 'expense' | 'income' | 'transfer';
 
@@ -695,7 +695,7 @@ function EntryEditorForm({
                 disabled={submitting || deleting}
                 onClick={() => onCancel(entry)}
               >
-                Back
+                Cancel
               </button>
               <button
                 type="button"

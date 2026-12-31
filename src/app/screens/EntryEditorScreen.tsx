@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Ledger } from '../../data/ledger';
 import { UNCATEGORIZED_CATEGORY_ID } from '../../data/ledger';
-import { monthOf, todayLocalDate } from '../../domain/calendar';
+import { monthOf } from '../../domain/calendar';
 import { EntryEditor } from '../entryEditor';
-import { navigate } from '../router';
+import { goBack, homeMonthForTab, returnFromForm } from '../navigation';
 
 function EntryGone({
   copy,
@@ -38,7 +38,7 @@ export function EntryEditorScreen({
   );
 
   const goHome = () =>
-    navigate({ name: 'home', month: monthOf(todayLocalDate()) });
+    goBack({ name: 'home', month: homeMonthForTab() });
 
   if (entry === undefined) {
     return <p>Loading…</p>;
@@ -60,15 +60,12 @@ export function EntryEditorScreen({
         mode="edit"
         entryId={entryId}
         onSaved={(saved) =>
-          navigate(
-            {
-              name: 'category',
-              month: monthOf(saved.date),
-              categoryId:
-                saved.categoryId ?? UNCATEGORIZED_CATEGORY_ID,
-            },
-            { replace: true },
-          )
+          returnFromForm({
+            name: 'category',
+            month: monthOf(saved.date),
+            categoryId:
+              saved.categoryId ?? UNCATEGORIZED_CATEGORY_ID,
+          })
         }
         onRemoved={async (removed) => {
           const month = monthOf(removed.date);
@@ -78,18 +75,18 @@ export function EntryEditorScreen({
             month,
             categoryId,
           );
-          navigate(
+          returnFromForm(
             remaining.rows.length === 0
               ? { name: 'home', month }
               : { name: 'category', month, categoryId },
-            { replace: true },
           );
         }}
         onCancel={(current) => {
           if (current === null) {
+            goBack({ name: 'home', month: homeMonthForTab() });
             return;
           }
-          navigate({
+          goBack({
             name: 'category',
             month: monthOf(current.date),
             categoryId:
@@ -108,12 +105,10 @@ export function EntryEditorScreen({
         kind="income"
         mode="edit"
         entryId={entryId}
-        onSaved={() => navigate({ name: 'income' }, { replace: true })}
-        onRemoved={() => navigate({ name: 'income' }, { replace: true })}
-        onCancel={() => navigate({ name: 'income' }, { replace: true })}
-        onNotFoundBack={() =>
-          navigate({ name: 'income' }, { replace: true })
-        }
+        onSaved={() => returnFromForm({ name: 'income' })}
+        onRemoved={() => returnFromForm({ name: 'income' })}
+        onCancel={() => goBack({ name: 'income' })}
+        onNotFoundBack={() => goBack({ name: 'income' })}
       />
     );
   }
@@ -124,12 +119,10 @@ export function EntryEditorScreen({
       kind="transfer"
       mode="edit"
       entryId={entryId}
-      onSaved={() => navigate({ name: 'transfers' }, { replace: true })}
-      onRemoved={() => navigate({ name: 'transfers' }, { replace: true })}
-      onCancel={() => navigate({ name: 'transfers' }, { replace: true })}
-      onNotFoundBack={() =>
-        navigate({ name: 'transfers' }, { replace: true })
-      }
+      onSaved={() => returnFromForm({ name: 'transfers' })}
+      onRemoved={() => returnFromForm({ name: 'transfers' })}
+      onCancel={() => goBack({ name: 'transfers' })}
+      onNotFoundBack={() => goBack({ name: 'transfers' })}
     />
   );
 }

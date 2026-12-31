@@ -258,15 +258,12 @@ describe('CategoriesScreen', () => {
     expect(await db.categories.count()).toBe(13);
   });
 
-  it('returns home for the current month from Back', async () => {
-    const user = userEvent.setup();
+  it('does not render its own Back button', async () => {
     await renderScreen();
 
-    await user.click(await screen.findByRole('button', { name: 'Back' }));
-
-    await waitFor(() =>
-      expect(window.location.hash).toBe(`#/?m=${monthOf(todayLocalDate())}`),
-    );
+    expect(
+      screen.queryByRole('button', { name: 'Back' }),
+    ).not.toBeInTheDocument();
   });
 
   it('renames and re-sides a category without history and propagates the name', async () => {

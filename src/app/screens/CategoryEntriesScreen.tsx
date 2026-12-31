@@ -4,7 +4,7 @@ import { formatMonth } from '../../domain/calendar';
 import { formatAmount } from '../../domain/money';
 import type { EntryListItem, Ledger } from '../../data/ledger';
 import { accountWithTypeLabel } from '../labels';
-import { navigate } from '../router';
+import { navigate } from '../navigation';
 import { targetProgressCopy } from '../targetProgress';
 
 export function CategoryEntriesScreen({
@@ -87,14 +87,6 @@ export function CategoryEntriesScreen({
         </ul>
       )}
 
-      <div className="actions">
-        <button
-          type="button"
-          onClick={() => navigate({ name: 'home', month })}
-        >
-          Back
-        </button>
-      </div>
     </section>
   );
 }

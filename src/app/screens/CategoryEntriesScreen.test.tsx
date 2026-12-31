@@ -8,6 +8,7 @@ import { BudgetDatabase } from '../../data/db';
 import { createLedger } from '../../data/ledger';
 import type { Ledger } from '../../data/ledger';
 import { App } from '../App';
+import { topbarBack } from '../../test/appShell';
 
 let db: BudgetDatabase;
 let ledger: Ledger;
@@ -120,7 +121,7 @@ describe('CategoryEntriesScreen', () => {
     render(<App ledger={ledger} />);
 
     await user.click(await screen.findByRole('button', { name: /^Groceries, / }));
-    await user.click(await screen.findByRole('button', { name: 'Back' }));
+    await user.click(topbarBack());
 
     expect(window.location.hash).toBe('#/?m=2026-10');
     expect(
@@ -139,8 +140,9 @@ describe('CategoryEntriesScreen', () => {
       await screen.findByText('No entries in this category this month.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Back' })).toHaveLength(1);
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(topbarBack());
 
     expect(window.location.hash).toBe('#/?m=2026-11');
   });

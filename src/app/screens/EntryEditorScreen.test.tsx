@@ -7,6 +7,7 @@ import { BudgetDatabase } from '../../data/db';
 import { createLedger } from '../../data/ledger';
 import type { Ledger } from '../../data/ledger';
 import { App } from '../App';
+import { topbarBack } from '../../test/appShell';
 
 let db: BudgetDatabase;
 let ledger: Ledger;
@@ -98,7 +99,7 @@ describe('EntryEditorScreen', () => {
     );
     expect((await db.entries.get(entry.id))?.amountMinor).toBe(450);
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(topbarBack());
 
     await waitFor(() =>
       expect(screen.getByText('Spent').closest('.spent')).toHaveTextContent(
@@ -159,16 +160,16 @@ describe('EntryEditorScreen', () => {
       '45.00',
     );
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(topbarBack());
 
     await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: /^Groceries, / }),
-      ).not.toBeInTheDocument(),
+      expect(window.location.hash).toBe(
+        '#/category?m=2026-11&c=cat_groceries',
+      ),
     );
     expect(
-      await screen.findByRole('button', { name: /^Transport, / }),
-    ).toHaveTextContent('45.00');
+      await screen.findByText('No entries in this category this month.'),
+    ).toBeInTheDocument();
   });
 
   it('moves an entry to another month and leaves the old month', async () => {
@@ -191,28 +192,30 @@ describe('EntryEditorScreen', () => {
       '45.00',
     );
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(topbarBack());
     await waitFor(() =>
-      expect(window.location.hash).toBe('#/?m=2026-12'),
+      expect(window.location.hash).toBe(
+        '#/category?m=2026-11&c=cat_groceries',
+      ),
     );
-    await user.click(
-      await screen.findByRole('button', { name: 'Previous month' }),
-    );
-
     expect(
-      await screen.findByText('No spending yet this month.'),
+      await screen.findByText('No entries in this category this month.'),
     ).toBeInTheDocument();
   });
 
-  it('leaves the entry unchanged when Back is used without saving', async () => {
+  it('leaves the entry unchanged when Cancel is used without saving', async () => {
     const entry = await addExpense(4500, 'cat_groceries', '2026-11-02');
     const user = await openFromCategoryList(
       /45\.00 on 2026-11-02, Checking/,
     );
+    expect(screen.getAllByRole('button', { name: 'Back' })).toHaveLength(1);
+    expect(
+      screen.getByRole('button', { name: 'Cancel' }),
+    ).toBeInTheDocument();
 
     await user.clear(screen.getByLabelText('Amount'));
     await user.type(screen.getByLabelText('Amount'), '9.99');
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() =>
       expect(window.location.hash).toBe(
@@ -444,7 +447,7 @@ describe('EntryEditorScreen removal', () => {
     );
     expect(await db.entries.get(entry.id)).toBeUndefined();
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(topbarBack());
 
     expect(
       await screen.findByRole('button', { name: /^Groceries, / }),
@@ -553,6 +556,9 @@ describe('EntryEditorScreen removal', () => {
     await waitFor(async () => {
       expect(await db.entries.get(entry.id)).toBeUndefined();
     });
+    await waitFor(() =>
+      expect(window.location.hash).toBe('#/?m=2026-11'),
+    );
   });
 
   it('shows not-found without redirecting when the entry vanishes', async () => {

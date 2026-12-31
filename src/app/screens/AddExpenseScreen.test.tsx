@@ -77,6 +77,18 @@ describe('AddExpenseScreen', () => {
     );
   });
 
+  it('cancels to the current Home month without writing', async () => {
+    const user = userEvent.setup();
+    await renderForm();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(window.location.hash).toBe(
+      `#/?m=${monthOf(todayLocalDate())}`,
+    );
+    expect(await db.entries.count()).toBe(0);
+  });
+
   it('defaults the date to today', async () => {
     await renderForm();
 

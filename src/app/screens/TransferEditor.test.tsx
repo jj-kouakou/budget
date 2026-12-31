@@ -146,13 +146,16 @@ describe('TransferEditorScreen', () => {
     expect(await ledger.monthSummary('2026-11')).toEqual(summary);
   });
 
-  it('leaves the transfer unchanged from Back', async () => {
+  it('leaves the transfer unchanged from Cancel', async () => {
     const entry = await addTransfer();
     const user = await openEditor(entry.id);
+    expect(
+      screen.getByRole('button', { name: 'Cancel' }),
+    ).toBeInTheDocument();
 
     await user.clear(screen.getByLabelText('Amount'));
     await user.type(screen.getByLabelText('Amount'), '99.00');
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(window.location.hash).toBe('#/transfers');
     expect(await db.entries.get(entry.id)).toEqual(entry);
