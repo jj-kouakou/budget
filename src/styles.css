@@ -536,6 +536,49 @@ select {
   align-items: center;
 }
 
+.more-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background: rgb(15 23 42 / 0.45);
+}
+
+.more-menu {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 30;
+  max-height: 80vh;
+  overflow-y: auto;
+  border-radius: 1rem 1rem 0 0;
+  background: #ffffff;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+.more-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.more-menu-header h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.more-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.more-menu li button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
 .entry-summary {
   color: #475569;
   margin: 0.75rem 0 0;
@@ -554,6 +597,27 @@ select {
     background: transparent;
     padding-bottom: 0;
   }
+
+  .more-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: auto;
+    width: 18rem;
+    max-height: 70vh;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.75rem;
+    box-shadow: 0 12px 32px rgb(15 23 42 / 0.18);
+    padding: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .more-menu {
+    transition:
+      transform 160ms ease,
+      opacity 160ms ease;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -567,6 +631,10 @@ select {
     background: #334155;
     border-color: #94a3b8;
     color: #f8fafc;
+  }
+
+  .more-menu {
+    background: #1e293b;
   }
 
   .entry-summary {

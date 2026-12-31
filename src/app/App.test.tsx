@@ -742,6 +742,191 @@ describe('App navigation bar', () => {
   });
 });
 
+describe('App More dialog', () => {
+  const currentMonth = monthOf(todayLocalDate());
+  const currentHomeHash = `#/?m=${currentMonth}`;
+
+  async function openMore() {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', {
+      name: formatMonth(currentMonth),
+    });
+    const trigger = screen.getByRole('button', { name: 'More' });
+    await user.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: 'More' });
+    return { user, trigger, dialog };
+  }
+
+  it('opens a dialog with heading More, Close, Categories, Backup and focus on Close', async () => {
+    const { trigger, dialog } = await openMore();
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(
+      within(dialog)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual(['More']);
+    expect(
+      within(dialog)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Close', 'Categories', 'Backup']);
+    expect(
+      within(dialog).getByRole('button', { name: 'Close' }),
+    ).toHaveFocus();
+  });
+
+  it.each([
+    ['Categories', '#/categories', 'Categories'],
+    ['Backup', '#/backup', 'Backup'],
+  ])('selects %s, navigates, closes, and marks More current', async (
+    item,
+    hash,
+    heading,
+  ) => {
+    const { user, dialog } = await openMore();
+
+    await user.click(within(dialog).getByRole('button', { name: item }));
+
+    await waitFor(() => expect(window.location.hash).toBe(hash));
+    expect(
+      await screen.findByRole('heading', { name: heading }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'More' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('closes on a backdrop click and returns focus to More', async () => {
+    const { user, trigger } = await openMore();
+    const backdrop = document.querySelector('.more-menu-backdrop');
+    expect(backdrop).not.toBeNull();
+
+    await user.click(backdrop as Element);
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes on Escape and returns focus to More', async () => {
+    const { user, trigger } = await openMore();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(trigger).toHaveFocus();
+  });
+
+  it('closes on Close and returns focus to More', async () => {
+    const { user, trigger, dialog } = await openMore();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(trigger).toHaveFocus();
+  });
+
+  it('closes on phone Back and keeps the current hash', async () => {
+    const { trigger, dialog } = await openMore();
+    expect(dialog).toBeInTheDocument();
+    const hash = window.location.hash;
+
+    await act(async () => {
+      window.history.back();
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(window.location.hash).toBe(hash);
+    expect(trigger).toHaveFocus();
+  });
+
+  it('preserves appNav on open and restores base state on close', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: formatMonth(currentMonth) });
+    await user.click(screen.getByRole('button', { name: 'Income' }));
+    await screen.findByRole('heading', { name: 'Income' });
+    const base = window.history.state;
+    expect(base).toEqual({
+      appNav: { depth: 1, from: currentHomeHash },
+    });
+    const before = window.history.length;
+
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    await screen.findByRole('dialog', { name: 'More' });
+    expect(window.history.state).toEqual({ ...base, moreMenu: true });
+    expect(window.history.length).toBe(before + 1);
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(window.history.state).toEqual(base);
+    expect(window.history.length).toBe(before + 1);
+  });
+
+  it('does not push a second entry when the trigger closes the dialog', async () => {
+    const { user, trigger } = await openMore();
+    const openedLength = window.history.length;
+
+    await user.click(trigger);
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(window.history.length).toBe(openedLength);
+    expect(window.history.state?.moreMenu).toBeUndefined();
+  });
+
+  it('wraps Tab and Shift+Tab inside the dialog', async () => {
+    const { user, dialog } = await openMore();
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(close).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(
+      within(dialog).getByRole('button', { name: 'Backup' }),
+    ).toHaveFocus();
+
+    await user.tab();
+    expect(close).toHaveFocus();
+  });
+
+  it('closes when the route changes externally without overwriting state', async () => {
+    await openMore();
+
+    window.location.hash = '#/income';
+    const external = { appNav: { depth: 0 }, marker: 'external' };
+    window.history.replaceState(external, '');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Income' }),
+    ).toBeInTheDocument();
+    expect(window.history.state).toEqual(external);
+  });
+});
+
 describe('App quick-add memory', () => {
   it('restores quick-add entries and drops the remembered categories', async () => {
     const checking = await ledger.addAccount({

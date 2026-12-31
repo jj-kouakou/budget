@@ -283,13 +283,13 @@ styles, §8.4 cases 10–19, §11 More rows.
 
 **Acceptance**
 
-- [ ] More dialog markup, copy, focus order, and close paths match §6.4.
-- [ ] Categories and Backup open from More; More is active/current on them.
-- [ ] `appNav` survives open/close/selection; phone Back closes without leaving
+- [x] More dialog markup, copy, focus order, and close paths match §6.4.
+- [x] Categories and Backup open from More; More is active/current on them.
+- [x] `appNav` survives open/close/selection; phone Back closes without leaving
       the app.
-- [ ] More dialog looks/behaves as a bottom sheet on phone and a popover at
+- [x] More dialog looks/behaves as a bottom sheet on phone and a popover at
       `≥48rem`; no transition under reduced motion.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
