@@ -23,7 +23,7 @@ replaces the spreadsheet that gets abandoned in week three.
 | 9 | Faster entry and a menu | Start an expense from any screen in two or three taps; reach every screen from one menu; the app remembers the last category used for expenses and for income. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each and a recent-first picker with an All categories list, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Done — deployed 2026-12-13 |
 | 11 | Monthly category targets | Set an optional recurring monthly target for any expense or both-category and see the target, spent, and remaining or over on Home and in the category view for every month. | Done — deployed 2026-12-30 at https://jj-kouakou.github.io/budget/ |
-| 12 | Visible phone navigation and remembered place | Move between Home, Income, Transfers, and Accounts in one tap from a bottom bar, start an expense from any main screen, always see where you are, and return to the screen, month, and place you left. | In progress — scope written 2026-12-30 |
+| 12 | Visible phone navigation and remembered place | Move between Home, Income, Transfers, and Accounts in one tap from a bottom bar, start an expense from any main screen, always see where you are, and return to the screen, month, and place you left. | Done — built, reviewed, and closed 2026-12-30; release pending |
 
 ## Why this order
 
@@ -305,6 +305,16 @@ replaces the spreadsheet that gets abandoned in week three.
   `SCHEMA_VERSION` stays `1` and `BACKUP_SCHEMA_VERSION` stays `3`. The audit’s
   visual restyle and copy/layout cleanups are deliberately deferred. Scope:
   `docs/product/slices/slice-12-scope.md`. Next gate: slice 12 architecture.
+- **The 2026-12-30 slice 12 close-out marked slice 12 done; no next slice is
+  scoped.** All six tickets pass (26 test files, 998 tests), typecheck and
+  build are clean, and the review findings are resolved. The app now has a
+  five-item bottom bar, a shared top Back/More row, a More dialog for
+  Categories and Backup, remembered Home month, scroll restoration, and form
+  returns; `SCHEMA_VERSION` stays `1` and `BACKUP_SCHEMA_VERSION` stays `3`.
+  No entry, balance, income, transfer, opening, spending total, or backup
+  format changed. Nothing learned this slice adds or reorders backlog work:
+  no next slice is defined, and the feature-planning handoff remains the input
+  for a future scope gate. The next action is release, not another slice.
 
 ## Out of scope
 

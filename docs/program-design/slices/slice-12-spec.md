@@ -1,8 +1,8 @@
 # Slice 12 Program Design Spec — Visible phone navigation and remembered place
 
 - **Gate:** Slice Program Design (workflow step 5).
-- **Status:** program design decided 2026-12-30; built 2026-12-30; review
-  pending.
+- **Status:** program design decided 2026-12-30; built and reviewed
+  2026-12-30; closed out 2026-12-30.
 - **Sources:** `docs/product/slices/slice-12-scope.md`,
   `docs/architecture/slices/slice-12-architecture.md`,
   `docs/agents/slice-12-architecture-handoff.md`,

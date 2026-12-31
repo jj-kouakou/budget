@@ -7,7 +7,8 @@ Home keeps its month across main sections; entry forms hide the bar and keep a
 clear Cancel plus top Back. Phone navigation only — no visual restyle, no
 content cleanup, no ledger or backup change.
 
-**Status:** architecture decided 2026-12-30; built 2026-12-30; review pending.
+**Status:** architecture decided 2026-12-30; built and reviewed 2026-12-30;
+closed out 2026-12-30.
 
 Extends `docs/architecture/north-star.md`,
 `docs/architecture/slices/slice-01-architecture.md`,
