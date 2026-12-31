@@ -74,6 +74,17 @@ function parseTargetInput(
   return { ok: true, value: amount };
 }
 
+function resolveTargetField(
+  side: CategorySide,
+  value: string,
+  exponent: number,
+): { ok: true; value: number | null | undefined } | { ok: false } {
+  if (!sideOffers(side, 'expense')) {
+    return { ok: true, value: undefined };
+  }
+  return parseTargetInput(value, exponent);
+}
+
 function removedUsedSide(
   current: CategorySide,
   next: CategorySide,
@@ -319,21 +330,15 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
     }
     setAdding(true);
     setAddError(null);
-    let input: CategoryInput;
-    if (sideOffers(addSide, 'expense')) {
-      const parsed = parseTargetInput(addTarget, currencyExponent);
-      if (!parsed.ok) {
-        setAddError('Enter a positive monthly target.');
-        setAdding(false);
-        return;
-      }
-      input = {
-        name: addName,
-        side: addSide,
-        monthlyTargetMinor: parsed.value,
-      };
-    } else {
-      input = { name: addName, side: addSide };
+    const target = resolveTargetField(addSide, addTarget, currencyExponent);
+    if (!target.ok) {
+      setAddError('Enter a positive monthly target.');
+      setAdding(false);
+      return;
+    }
+    const input: CategoryInput = { name: addName, side: addSide };
+    if (target.value !== undefined) {
+      input.monthlyTargetMinor = target.value;
     }
     try {
       await ledger.addCategory(input);
@@ -365,14 +370,18 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
     setSavingEdit(true);
     setEditError(null);
     try {
+      const target = resolveTargetField(
+        editSide,
+        editTarget,
+        currencyExponent,
+      );
+      if (!target.ok) {
+        setEditError('Enter a positive monthly target.');
+        return;
+      }
       const input: CategoryInput = { name: editName, side: editSide };
-      if (sideOffers(editSide, 'expense')) {
-        const parsed = parseTargetInput(editTarget, currencyExponent);
-        if (!parsed.ok) {
-          setEditError('Enter a positive monthly target.');
-          return;
-        }
-        input.monthlyTargetMinor = parsed.value;
+      if (target.value !== undefined) {
+        input.monthlyTargetMinor = target.value;
       }
       const usage = await ledger.categoryUsage(editingId);
       const current = loadedCategories.find(

@@ -466,6 +466,12 @@ describe('v1 to v2 migration', () => {
       }),
     );
 
+    expect(parsed.schemaVersion).toBe(3);
+    expect(
+      parsed.data.categories.every(
+        (category) => !('monthlyTargetMinor' in category),
+      ),
+    ).toBe(true);
     expect(
       parsed.data.categories.map((category) => [category.id, category.side]),
     ).toEqual([

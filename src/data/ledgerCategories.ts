@@ -38,6 +38,20 @@ function requireCategoryTarget(value: number): number {
   return value;
 }
 
+function resolveTargetMinor(
+  value: number,
+  side: CategorySide,
+): number {
+  const target = requireCategoryTarget(value);
+  if (!sideOffers(side, 'expense')) {
+    throw new LedgerError(
+      'category-target-not-allowed',
+      'Only categories available for expenses can have a monthly target.',
+    );
+  }
+  return target;
+}
+
 function missingSuggestedCategories(
   categories: readonly Category[],
 ): SuggestedCategory[] {
@@ -104,13 +118,10 @@ export function createCategoriesApi(db: BudgetDatabase) {
           input.monthlyTargetMinor !== undefined &&
           input.monthlyTargetMinor !== null
         ) {
-          targetMinor = requireCategoryTarget(input.monthlyTargetMinor);
-          if (!sideOffers(input.side, 'expense')) {
-            throw new LedgerError(
-              'category-target-not-allowed',
-              'Only categories available for expenses can have a monthly target.',
-            );
-          }
+          targetMinor = resolveTargetMinor(
+            input.monthlyTargetMinor,
+            input.side,
+          );
         }
         await requireUniqueCategoryName(trimmed, input.side);
         const category: Category = {
@@ -149,13 +160,7 @@ export function createCategoriesApi(db: BudgetDatabase) {
         } else if (input.monthlyTargetMinor === null) {
           targetMinor = undefined;
         } else {
-          targetMinor = requireCategoryTarget(input.monthlyTargetMinor);
-          if (!sideOffers(input.side, 'expense')) {
-            throw new LedgerError(
-              'category-target-not-allowed',
-              'Only categories available for expenses can have a monthly target.',
-            );
-          }
+          targetMinor = resolveTargetMinor(input.monthlyTargetMinor, input.side);
         }
         await requireUniqueCategoryName(trimmed, input.side, id);
         const next: Category = {

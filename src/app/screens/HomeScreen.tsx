@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { MonthKey } from '../../domain/types';
+import type { MonthKey, Settings } from '../../domain/types';
 import {
   MAX_MONTH,
   MIN_MONTH,
@@ -7,7 +7,11 @@ import {
   formatMonth,
 } from '../../domain/calendar';
 import { formatAmount } from '../../domain/money';
-import type { Ledger, MonthSummary } from '../../data/ledger';
+import type {
+  CategorySpend,
+  Ledger,
+  MonthSummary,
+} from '../../data/ledger';
 import { navigate } from '../router';
 import { useStorageStatus } from '../storage';
 import { targetProgressCopy } from '../targetProgress';
@@ -16,6 +20,21 @@ type HomeBreakdown =
   | { kind: 'empty' }
   | { kind: 'current-only'; note: string | null }
   | { kind: 'comparison'; previousMonth: MonthKey };
+
+function rowTargetState(row: CategorySpend, settings: Settings) {
+  const targetCopy = row.target
+    ? targetProgressCopy(
+        row.target,
+        settings.currency,
+        settings.currencyExponent,
+      )
+    : null;
+  return {
+    targetCopy,
+    tappable: row.amountMinor > 0 || row.target !== undefined,
+    accessibleSuffix: targetCopy ? `, ${targetCopy.accessible}` : '',
+  };
+}
 
 function homeBreakdown(summary: MonthSummary): HomeBreakdown {
   if (summary.rows.length === 0) {
@@ -130,16 +149,9 @@ export function HomeScreen({
                 settings.currency,
                 settings.currencyExponent,
               );
-              const targetCopy = row.target
-                ? targetProgressCopy(
-                    row.target,
-                    settings.currency,
-                    settings.currencyExponent,
-                  )
-                : null;
-              const tappable =
-                row.amountMinor > 0 || row.target !== undefined;
-              const accessibleName = `${row.name}, ${formatMonth(month)}: ${current}, ${formatMonth(breakdown.previousMonth)}: ${previous}${targetCopy ? `, ${targetCopy.accessible}` : ''}`;
+              const { targetCopy, tappable, accessibleSuffix } =
+                rowTargetState(row, settings);
+              const accessibleName = `${row.name}, ${formatMonth(month)}: ${current}, ${formatMonth(breakdown.previousMonth)}: ${previous}${accessibleSuffix}`;
               return (
                 <li key={row.categoryId}>
                   <button
@@ -183,16 +195,9 @@ export function HomeScreen({
                 settings.currency,
                 settings.currencyExponent,
               );
-              const targetCopy = row.target
-                ? targetProgressCopy(
-                    row.target,
-                    settings.currency,
-                    settings.currencyExponent,
-                  )
-                : null;
-              const tappable =
-                row.amountMinor > 0 || row.target !== undefined;
-              const accessibleName = `${row.name}, ${formattedAmount}${targetCopy ? `, ${targetCopy.accessible}` : ''}`;
+              const { targetCopy, tappable, accessibleSuffix } =
+                rowTargetState(row, settings);
+              const accessibleName = `${row.name}, ${formattedAmount}${accessibleSuffix}`;
               return (
                 <li key={row.categoryId}>
                   <button

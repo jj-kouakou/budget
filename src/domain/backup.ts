@@ -150,11 +150,8 @@ function migrateV1ToV2(data: unknown): unknown {
 
 MIGRATIONS[1] = migrateV1ToV2;
 
-function migrateV2ToV3(data: unknown): unknown {
-  return data;
-}
-
-MIGRATIONS[2] = migrateV2ToV3;
+// v2 categories simply gain an optional target field; no data rewrite is needed.
+MIGRATIONS[2] = (data) => data;
 
 function parseEntry(value: unknown): Entry {
   if (!isObject(value)) {
