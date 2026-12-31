@@ -6,7 +6,7 @@ spending on Home and category detail for every month. No rollover, enforcement,
 forecast, overall target, or income target.
 
 **Status:** architecture decided 2026-12-30; built and reviewed 2026-12-30;
-close-out pending.
+closed out 2026-12-30.
 
 Extends `docs/architecture/north-star.md`,
 `docs/architecture/slices/slice-10-architecture.md`,

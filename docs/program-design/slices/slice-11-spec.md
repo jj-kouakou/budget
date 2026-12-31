@@ -2,7 +2,7 @@
 
 - **Gate:** Slice Program Design (workflow step 5).
 - **Status:** program design decided 2026-12-30; built and reviewed
-  2026-12-30; close-out pending.
+  2026-12-30; closed out 2026-12-30.
 - **Sources:** `docs/product/slices/slice-11-scope.md`,
   `docs/architecture/slices/slice-11-architecture.md`,
   `docs/agents/slice-11-architecture-handoff.md`,

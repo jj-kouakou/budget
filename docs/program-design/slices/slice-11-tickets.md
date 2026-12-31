@@ -1,8 +1,8 @@
 # Slice 11 Tickets — Monthly category targets
 
 - **Gate:** Ticket Breakdown (workflow step 6).
-- **Status:** tickets defined 2026-12-30; built and reviewed 2026-12-30;
-  close-out pending.
+- **Status:** tickets defined 2026-12-30; built, reviewed, and closed out
+  2026-12-30.
 - **Spec:** `docs/program-design/slices/slice-11-spec.md`.
 - **Scope:** `docs/product/slices/slice-11-scope.md`.
 - **Architecture:** `docs/architecture/slices/slice-11-architecture.md`.
@@ -571,11 +571,11 @@ assertion is re-pinned to incidental behavior.
 
 ## Slice close-out checklist
 
-- [ ] All eight tickets pass their tests.
-- [ ] `npm test`, `npm run typecheck`, and `npm run build` are green.
-- [ ] Architecture, spec, and tickets reflect what was built.
-- [ ] `SCHEMA_VERSION` is `1`; `BACKUP_SCHEMA_VERSION` is `3`.
-- [ ] `docs/product/backlog.md` marks slice 11 done and records the next step.
-- [ ] `docs/agents/slice-11-build-handoff.md` records build/manual evidence
+- [x] All eight tickets pass their tests.
+- [x] `npm test`, `npm run typecheck`, and `npm run build` are green.
+- [x] Architecture, spec, and tickets reflect what was built.
+- [x] `SCHEMA_VERSION` is `1`; `BACKUP_SCHEMA_VERSION` is `3`.
+- [x] `docs/product/backlog.md` marks slice 11 done and records the next step.
+- [x] `docs/agents/slice-11-build-handoff.md` records build/manual evidence
       and limits.
-- [ ] No deploy until ticket 8 passes.
+- [x] No deploy until ticket 8 passes.
