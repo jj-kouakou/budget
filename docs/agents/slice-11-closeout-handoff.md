@@ -13,11 +13,12 @@ and updated the backlog.
 
 | Ref | Commit | Meaning |
 |---|---|---|
-| `slice-11` | `f428c83` | build, review record, and close-out docs (this commit closes out) |
-| `master` | pending merge | `--no-ff` merge of `slice-11` |
-| `slice-11-complete` | pending | release tag |
+| `slice-11` | `e760e7d` | build, review record, and close-out docs |
+| `master` | `506ec10` | `--no-ff` merge of `slice-11`; pushed |
+| `slice-11-complete` | `506ec10` | release tag |
 
-Release is pending; see the release section below after merge/deploy.
+Slice 11 is built, reviewed, closed out, merged, pushed, tagged, and
+deployed. Release verification is below.
 
 ## 1. All tickets pass their tests — confirmed
 
@@ -124,8 +125,16 @@ Still not verified:
 - The installed offline/PWA pass.
 - A physical phone install.
 
-## Release — pending
+## Release — verified 2026-12-30
 
-Release steps remain: merge `slice-11` into `master` with `--no-ff`, tag
-`slice-11-complete`, push, verify deploy/live bundle, and record the release
-in a follow-up docs commit on `master`.
+- `git merge --no-ff slice-11` produced `506ec10` on `master`; the merge tree
+  equals `slice-11`.
+- Pushed `4524187..506ec10` to `origin/master`; pushed tag
+  `slice-11-complete`.
+- GitHub Actions “Deploy to GitHub Pages” run `52880117101` completed with
+  build and deploy green.
+- The live site at https://jj-kouakou.github.io/budget/ returns `200` and
+  serves `assets/index-cw01_skN.js`, the same hash as the local production
+  build. The live bundle contains `monthlyTargetMinor` and `target-progress`.
+- The release step is done. No next slice is scoped; the feature-planning
+  handoff remains the input for a future scope gate.
