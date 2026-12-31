@@ -5,6 +5,7 @@ import { formatAmount } from '../../domain/money';
 import type { EntryListItem, Ledger } from '../../data/ledger';
 import { accountWithTypeLabel } from '../labels';
 import { navigate } from '../router';
+import { targetProgressCopy } from '../targetProgress';
 
 export function CategoryEntriesScreen({
   ledger,
@@ -40,6 +41,18 @@ export function CategoryEntriesScreen({
       <p className="spent">
         Spent <strong>{total}</strong>
       </p>
+
+      {entries.target ? (
+        <p className="target-progress">
+          {
+            targetProgressCopy(
+              entries.target,
+              settings.currency,
+              settings.currencyExponent,
+            ).visible
+          }
+        </p>
+      ) : null}
 
       {entries.rows.length === 0 ? (
         <p className="empty-state">No entries in this category this month.</p>

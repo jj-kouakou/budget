@@ -8,6 +8,7 @@ import {
 import { useLiveQuery } from 'dexie-react-hooks';
 import { monthOf, todayLocalDate } from '../../domain/calendar';
 import { isCategorySide, sideOffers } from '../../domain/categories';
+import { formatAmountInput, parseAmount } from '../../domain/money';
 import type {
   CategorizedEntryKind,
   Category,
@@ -49,9 +50,39 @@ function categoryErrorMessage(
     }
     case 'unknown-category':
       return 'That category no longer exists.';
+    case 'invalid-category-target':
+      return 'Enter a positive monthly target.';
+    case 'category-target-not-allowed':
+      return 'Only categories available for expenses can have a monthly target.';
     default:
       return 'Could not save the category. Try again.';
   }
+}
+
+function parseTargetInput(
+  value: string,
+  exponent: number,
+): { ok: true; value: number | null } | { ok: false } {
+  const trimmed = value.trim();
+  if (trimmed === '') {
+    return { ok: true, value: null };
+  }
+  const amount = parseAmount(trimmed, exponent);
+  if (amount === null || amount <= 0) {
+    return { ok: false };
+  }
+  return { ok: true, value: amount };
+}
+
+function resolveTargetField(
+  side: CategorySide,
+  value: string,
+  exponent: number,
+): { ok: true; value: number | null | undefined } | { ok: false } {
+  if (!sideOffers(side, 'expense')) {
+    return { ok: true, value: undefined };
+  }
+  return parseTargetInput(value, exponent);
 }
 
 function removedUsedSide(
@@ -109,10 +140,12 @@ function CategoryEditPanel({
   category,
   editName,
   editSide,
+  editTarget,
   savingEdit,
   warning,
   onNameChange,
   onSideChange,
+  onTargetChange,
   onSave,
   onCancel,
   onCancelWarning,
@@ -123,10 +156,12 @@ function CategoryEditPanel({
   category: Category;
   editName: string;
   editSide: CategorySide;
+  editTarget: string;
   savingEdit: boolean;
   warning: CategoryWarning | null;
   onNameChange: (value: string) => void;
   onSideChange: (side: CategorySide) => void;
+  onTargetChange: (value: string) => void;
   onSave: (event: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void;
   onCancelWarning: () => void;
@@ -179,6 +214,21 @@ function CategoryEditPanel({
           }
         }}
       />
+      {sideOffers(editSide, 'expense') ? (
+        <div className="field">
+          <label htmlFor={`edit-category-target-${category.id}`}>
+            Monthly target (optional)
+          </label>
+          <input
+            id={`edit-category-target-${category.id}`}
+            aria-label={`Monthly target (optional) for ${category.name}`}
+            inputMode="decimal"
+            autoComplete="off"
+            value={editTarget}
+            onChange={(event) => onTargetChange(event.target.value)}
+          />
+        </div>
+      ) : null}
       <div className="actions">
         <button type="submit" ref={saveRef} disabled={savingEdit}>
           Save
@@ -193,6 +243,7 @@ function CategoryEditPanel({
 
 export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
   const categories = useLiveQuery(() => ledger.listCategories(), [ledger]);
+  const settings = useLiveQuery(() => ledger.getSettings(), [ledger]);
   const missing = useLiveQuery(
     () => ledger.listMissingSuggestedCategories(),
     [ledger],
@@ -200,6 +251,7 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
 
   const [addName, setAddName] = useState('');
   const [addSide, setAddSide] = useState<CategorySide>('expense');
+  const [addTarget, setAddTarget] = useState('');
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [addStatus, setAddStatus] = useState<string | null>(null);
@@ -209,6 +261,7 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
   const [editingName, setEditingName] = useState('');
   const [editName, setEditName] = useState('');
   const [editSide, setEditSide] = useState<CategorySide>('expense');
+  const [editTarget, setEditTarget] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [warning, setWarning] = useState<CategoryWarning | null>(null);
@@ -233,23 +286,33 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
     }
   }, [focusEditSave, editingId, warning]);
 
-  if (categories === undefined) {
+  if (categories === undefined || settings === undefined) {
     return <p>Loading…</p>;
   }
 
   const loadedCategories = categories;
+  const currencyExponent = settings.currencyExponent;
 
   function startEdit(category: Category) {
     setEditingId(category.id);
     setEditingName(category.name);
     setEditName(category.name);
     setEditSide(category.side);
+    setEditTarget(
+      category.monthlyTargetMinor === undefined
+        ? ''
+        : formatAmountInput(
+            category.monthlyTargetMinor,
+            currencyExponent,
+          ),
+    );
     setEditError(null);
     setWarning(null);
   }
 
   function cancelEdit() {
     setEditingId(null);
+    setEditTarget('');
     setEditError(null);
     setWarning(null);
   }
@@ -267,9 +330,20 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
     }
     setAdding(true);
     setAddError(null);
+    const target = resolveTargetField(addSide, addTarget, currencyExponent);
+    if (!target.ok) {
+      setAddError('Enter a positive monthly target.');
+      setAdding(false);
+      return;
+    }
+    const input: CategoryInput = { name: addName, side: addSide };
+    if (target.value !== undefined) {
+      input.monthlyTargetMinor = target.value;
+    }
     try {
-      await ledger.addCategory({ name: addName, side: addSide });
+      await ledger.addCategory(input);
       setAddName('');
+      setAddTarget('');
       addNameRef.current?.focus();
     } catch (error) {
       if (error instanceof LedgerError) {
@@ -296,6 +370,19 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
     setSavingEdit(true);
     setEditError(null);
     try {
+      const target = resolveTargetField(
+        editSide,
+        editTarget,
+        currencyExponent,
+      );
+      if (!target.ok) {
+        setEditError('Enter a positive monthly target.');
+        return;
+      }
+      const input: CategoryInput = { name: editName, side: editSide };
+      if (target.value !== undefined) {
+        input.monthlyTargetMinor = target.value;
+      }
       const usage = await ledger.categoryUsage(editingId);
       const current = loadedCategories.find(
         (category) => category.id === editingId,
@@ -310,16 +397,14 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
         usage,
       );
       if (removedKind === null) {
-        await ledger.updateCategory(editingId, {
-          name: editName,
-          side: editSide,
-        });
+        await ledger.updateCategory(editingId, input);
         setEditingId(null);
+        setEditTarget('');
       } else {
         setWarning({
           id: editingId,
           name: current.name,
-          input: { name: editName, side: editSide },
+          input,
           usage,
           removedKind,
         });
@@ -354,6 +439,7 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
       await ledger.updateCategory(warning.id, warning.input);
       setWarning(null);
       setEditingId(null);
+      setEditTarget('');
     } catch (error) {
       setWarning(null);
       if (error instanceof LedgerError) {
@@ -525,6 +611,7 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
                     category={category}
                     editName={editName}
                     editSide={editSide}
+                    editTarget={editTarget}
                     savingEdit={savingEdit}
                     warning={warning}
                     onNameChange={(value) => {
@@ -533,6 +620,10 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
                     }}
                     onSideChange={(side) => {
                       setEditSide(side);
+                      setEditError(null);
+                    }}
+                    onTargetChange={(value) => {
+                      setEditTarget(value);
                       setEditError(null);
                     }}
                     onSave={saveEdit}
@@ -596,6 +687,7 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
                     category={category}
                     editName={editName}
                     editSide={editSide}
+                    editTarget={editTarget}
                     savingEdit={savingEdit}
                     warning={warning}
                     onNameChange={(value) => {
@@ -604,6 +696,10 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
                     }}
                     onSideChange={(side) => {
                       setEditSide(side);
+                      setEditError(null);
+                    }}
+                    onTargetChange={(value) => {
+                      setEditTarget(value);
                       setEditError(null);
                     }}
                     onSave={saveEdit}
@@ -680,6 +776,21 @@ export function CategoriesScreen({ ledger }: { ledger: Ledger }) {
             }
           }}
         />
+        {sideOffers(addSide, 'expense') ? (
+          <div className="field">
+            <label htmlFor="category-target">Monthly target (optional)</label>
+            <input
+              id="category-target"
+              inputMode="decimal"
+              autoComplete="off"
+              value={addTarget}
+              onChange={(event) => {
+                setAddTarget(event.target.value);
+                setAddError(null);
+              }}
+            />
+          </div>
+        ) : null}
         {addError ? (
           <p role="alert" className="form-error">
             {addError}

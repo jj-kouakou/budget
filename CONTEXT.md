@@ -45,8 +45,16 @@ _Avoid_: Payment, move, debit-to-credit
 
 **Category**:
 The reason money moved, attached to expenses and income. Flat, user-managed,
-one per entry. Every category has exactly one side. Transfers have none.
+one per entry. Every category has exactly one side and may have one optional
+monthly target. Transfers have none.
 _Avoid_: Tag, label, bucket
+
+**Monthly target**:
+The optional recurring amount a category aims to stay within each month. A
+comparison, not an envelope or limit. Only a category available for expenses
+can have one; it is hidden while the category is archived or available only
+for income.
+_Avoid_: Budget, limit, envelope
 
 **Category side**:
 Whether a category belongs to expenses, income, or both. The category form
@@ -99,6 +107,12 @@ _Avoid_: Starting amount, initial balance
 The sum of expenses in a period. Excludes income, transfers, and opening
 balances.
 _Avoid_: Outflow, total spent, burn
+
+**Target progress**:
+How a category's spending for a month compares with its monthly target: the
+amount remaining, or the amount over. Targets never roll over or block an
+entry.
+_Avoid_: Budget status, limit status
 
 **Backup**:
 The whole ledger — every account, category, entry, and the currency setting —

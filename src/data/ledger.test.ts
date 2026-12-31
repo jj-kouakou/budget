@@ -533,6 +533,207 @@ describe('category writes', () => {
       [...older.categories].sort(byId),
     );
   });
+
+  it('adds an expense category with a positive monthly target', async () => {
+    const { ledger } = await setup();
+
+    const category = await ledger.addCategory({
+      name: 'Coffee',
+      side: 'expense',
+      monthlyTargetMinor: 7500,
+    });
+
+    expect(category.monthlyTargetMinor).toBe(7500);
+    expect(
+      (await ledger.listCategories()).find((row) => row.id === category.id),
+    ).toMatchObject({ monthlyTargetMinor: 7500 });
+  });
+
+  it('adds a both category with a target and omits the property when absent', async () => {
+    const { db, ledger } = await setup();
+
+    const withTarget = await ledger.addCategory({
+      name: 'Shared',
+      side: 'both',
+      monthlyTargetMinor: 12000,
+    });
+    const withoutTarget = await ledger.addCategory({
+      name: 'Coffee',
+      side: 'expense',
+    });
+
+    expect(withTarget.monthlyTargetMinor).toBe(12000);
+    expect('monthlyTargetMinor' in withoutTarget).toBe(false);
+    expect('monthlyTargetMinor' in (await db.categories.get(withoutTarget.id))!).toBe(
+      false,
+    );
+  });
+
+  it('rejects a target on an income-only category', async () => {
+    const { db, ledger } = await setup();
+
+    const error = await ledger
+      .addCategory({
+        name: 'Bonus',
+        side: 'income',
+        monthlyTargetMinor: 50000,
+      })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(LedgerError);
+    expect(error).toMatchObject({ code: 'category-target-not-allowed' });
+    expect(await db.categories.count()).toBe(13);
+  });
+
+  it.each([
+    0,
+    -100,
+    12.5,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.MAX_SAFE_INTEGER + 1,
+  ])('rejects invalid target %s', async (monthlyTargetMinor) => {
+    const { db, ledger } = await setup();
+
+    const error = await ledger
+      .addCategory({
+        name: 'Coffee',
+        side: 'expense',
+        monthlyTargetMinor,
+      })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(LedgerError);
+    expect(error).toMatchObject({ code: 'invalid-category-target' });
+    expect(await db.categories.count()).toBe(13);
+  });
+
+  it('sets, preserves, and clears a target through updateCategory', async () => {
+    const { db, ledger } = await setup();
+    const category = await ledger.addCategory({
+      name: 'Coffee',
+      side: 'expense',
+      monthlyTargetMinor: 10000,
+    });
+
+    await ledger.updateCategory(category.id, {
+      name: 'Coffee',
+      side: 'expense',
+      monthlyTargetMinor: 25000,
+    });
+    expect((await db.categories.get(category.id))?.monthlyTargetMinor).toBe(
+      25000,
+    );
+
+    await ledger.updateCategory(category.id, {
+      name: 'Coffee',
+      side: 'expense',
+    });
+    expect((await db.categories.get(category.id))?.monthlyTargetMinor).toBe(
+      25000,
+    );
+
+    await ledger.updateCategory(category.id, {
+      name: 'Coffee',
+      side: 'expense',
+      monthlyTargetMinor: null,
+    });
+    const cleared = await db.categories.get(category.id);
+    expect(cleared).toBeDefined();
+    expect('monthlyTargetMinor' in cleared!).toBe(false);
+  });
+
+  it('preserves a hidden target across side changes and name-only income edits', async () => {
+    const { db, ledger } = await setup();
+    const category = await ledger.addCategory({
+      name: 'Coffee',
+      side: 'expense',
+      monthlyTargetMinor: 10000,
+    });
+
+    await ledger.updateCategory(category.id, {
+      name: 'Coffee',
+      side: 'income',
+    });
+    expect(await db.categories.get(category.id)).toMatchObject({
+      side: 'income',
+      monthlyTargetMinor: 10000,
+    });
+
+    await ledger.updateCategory(category.id, {
+      name: 'Coffee money',
+      side: 'income',
+    });
+    expect(await db.categories.get(category.id)).toMatchObject({
+      name: 'Coffee money',
+      side: 'income',
+      monthlyTargetMinor: 10000,
+    });
+
+    await ledger.updateCategory(category.id, {
+      name: 'Coffee money',
+      side: 'expense',
+    });
+    expect(await db.categories.get(category.id)).toMatchObject({
+      side: 'expense',
+      monthlyTargetMinor: 10000,
+    });
+  });
+
+  it('rejects an explicit target on an income update and clears a hidden target with null', async () => {
+    const { db, ledger } = await setup();
+    const category = await ledger.addCategory({
+      name: 'Coffee',
+      side: 'expense',
+      monthlyTargetMinor: 10000,
+    });
+    await ledger.updateCategory(category.id, {
+      name: 'Coffee',
+      side: 'income',
+    });
+
+    const error = await ledger
+      .updateCategory(category.id, {
+        name: 'Coffee',
+        side: 'income',
+        monthlyTargetMinor: 20000,
+      })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(LedgerError);
+    expect(error).toMatchObject({ code: 'category-target-not-allowed' });
+    expect((await db.categories.get(category.id))?.monthlyTargetMinor).toBe(
+      10000,
+    );
+
+    await ledger.updateCategory(category.id, {
+      name: 'Coffee',
+      side: 'income',
+      monthlyTargetMinor: null,
+    });
+    const cleared = await db.categories.get(category.id);
+    expect('monthlyTargetMinor' in cleared!).toBe(false);
+  });
+
+  it('preserves a target through archive and unarchive', async () => {
+    const { db, ledger } = await setup();
+    const category = await ledger.addCategory({
+      name: 'Coffee',
+      side: 'expense',
+      monthlyTargetMinor: 10000,
+    });
+
+    await ledger.setCategoryArchived(category.id, true);
+    expect(await db.categories.get(category.id)).toMatchObject({
+      archived: true,
+      monthlyTargetMinor: 10000,
+    });
+
+    await ledger.setCategoryArchived(category.id, false);
+    expect(await db.categories.get(category.id)).toMatchObject({
+      archived: false,
+      monthlyTargetMinor: 10000,
+    });
+  });
 });
 
 describe('addExpense', () => {
@@ -1556,9 +1757,204 @@ describe('monthSummary', () => {
       expect(previousOnly.rows).toEqual([]);
     });
 
-    it('keeps the schema at 1 and the backup at 2', () => {
+    describe('targets', () => {
+      it('attaches target progress for active expense and both categories and counts expenses only', async () => {
+        const { ledger, checking } = await setup();
+        await ledger.updateCategory('cat_groceries', {
+          name: 'Groceries',
+          side: 'expense',
+          monthlyTargetMinor: 50000,
+        });
+        const shared = await ledger.addCategory({
+          name: 'Shared',
+          side: 'both',
+          monthlyTargetMinor: 10000,
+        });
+        await ledger.addExpense({
+          amountMinor: 42000,
+          categoryId: 'cat_groceries',
+          accountId: checking.id,
+          date: '2026-11-02',
+        });
+        await ledger.addExpense({
+          amountMinor: 7000,
+          categoryId: shared.id,
+          accountId: checking.id,
+          date: '2026-11-03',
+        });
+        await ledger.addIncome({
+          amountMinor: 3000,
+          categoryId: shared.id,
+          accountId: checking.id,
+          date: '2026-11-04',
+        });
+
+        const summary = await ledger.monthSummary('2026-11');
+
+        expect(summary.totalMinor).toBe(49000);
+        expect(
+          summary.rows.find((row) => row.categoryId === 'cat_groceries'),
+        ).toEqual({
+          categoryId: 'cat_groceries',
+          name: 'Groceries',
+          amountMinor: 42000,
+          previousAmountMinor: 0,
+          target: { targetMinor: 50000, remainingMinor: 8000 },
+        });
+        expect(
+          summary.rows.find((row) => row.categoryId === shared.id),
+        ).toEqual({
+          categoryId: shared.id,
+          name: 'Shared',
+          amountMinor: 7000,
+          previousAmountMinor: 0,
+          target: { targetMinor: 10000, remainingMinor: 3000 },
+        });
+      });
+
+      it('includes targeted zero-spend categories and omits untargeted zero rows', async () => {
+        const { ledger } = await setup();
+        await ledger.updateCategory('cat_groceries', {
+          name: 'Groceries',
+          side: 'expense',
+          monthlyTargetMinor: 50000,
+        });
+
+        const summary = await ledger.monthSummary('2026-11');
+
+        expect(summary.totalMinor).toBe(0);
+        expect(summary.previousMonthHasSpending).toBe(false);
+        expect(summary.rows).toEqual([
+          {
+            categoryId: 'cat_groceries',
+            name: 'Groceries',
+            amountMinor: 0,
+            previousAmountMinor: 0,
+            target: { targetMinor: 50000, remainingMinor: 50000 },
+          },
+        ]);
+      });
+
+      it('omits targets for archived and income-only categories with history', async () => {
+        const { ledger, checking } = await setup();
+        await ledger.updateCategory('cat_groceries', {
+          name: 'Groceries',
+          side: 'expense',
+          monthlyTargetMinor: 50000,
+        });
+        await ledger.addExpense({
+          amountMinor: 1000,
+          categoryId: 'cat_groceries',
+          accountId: checking.id,
+          date: '2026-11-02',
+        });
+        await ledger.setCategoryArchived('cat_groceries', true);
+
+        await ledger.updateCategory('cat_other', {
+          name: 'Other',
+          side: 'expense',
+          monthlyTargetMinor: 20000,
+        });
+        await ledger.addExpense({
+          amountMinor: 500,
+          categoryId: 'cat_other',
+          accountId: checking.id,
+          date: '2026-11-03',
+        });
+        await ledger.updateCategory('cat_other', {
+          name: 'Other',
+          side: 'income',
+        });
+
+        const summary = await ledger.monthSummary('2026-11');
+        const groceries = summary.rows.find(
+          (row) => row.categoryId === 'cat_groceries',
+        );
+        const other = summary.rows.find((row) => row.categoryId === 'cat_other');
+
+        expect(groceries).toEqual({
+          categoryId: 'cat_groceries',
+          name: 'Groceries',
+          amountMinor: 1000,
+          previousAmountMinor: 0,
+        });
+        expect(other).toEqual({
+          categoryId: 'cat_other',
+          name: 'Other',
+          amountMinor: 500,
+          previousAmountMinor: 0,
+        });
+        expect('target' in groceries!).toBe(false);
+        expect('target' in other!).toBe(false);
+      });
+
+      it('computes under, exact, and over remaining values and keeps previous amounts actual', async () => {
+        const { ledger, checking } = await setup();
+        await ledger.updateCategory('cat_groceries', {
+          name: 'Groceries',
+          side: 'expense',
+          monthlyTargetMinor: 50000,
+        });
+        await ledger.updateCategory('cat_transport', {
+          name: 'Transport',
+          side: 'expense',
+          monthlyTargetMinor: 50000,
+        });
+        await ledger.updateCategory('cat_fun', {
+          name: 'Fun',
+          side: 'expense',
+          monthlyTargetMinor: 50000,
+        });
+        await ledger.addExpense({
+          amountMinor: 42000,
+          categoryId: 'cat_groceries',
+          accountId: checking.id,
+          date: '2026-11-02',
+        });
+        await ledger.addExpense({
+          amountMinor: 50000,
+          categoryId: 'cat_transport',
+          accountId: checking.id,
+          date: '2026-11-03',
+        });
+        await ledger.addExpense({
+          amountMinor: 55000,
+          categoryId: 'cat_fun',
+          accountId: checking.id,
+          date: '2026-11-04',
+        });
+        await ledger.addExpense({
+          amountMinor: 9000,
+          categoryId: 'cat_groceries',
+          accountId: checking.id,
+          date: '2026-10-02',
+        });
+
+        const summary = await ledger.monthSummary('2026-11');
+        const targets = new Map(
+          summary.rows.map((row) => [row.categoryId, row]),
+        );
+
+        expect(targets.get('cat_groceries')?.target).toEqual({
+          targetMinor: 50000,
+          remainingMinor: 8000,
+        });
+        expect(targets.get('cat_groceries')?.previousAmountMinor).toBe(9000);
+        expect(targets.get('cat_transport')?.target).toEqual({
+          targetMinor: 50000,
+          remainingMinor: 0,
+        });
+        expect(targets.get('cat_fun')?.target).toEqual({
+          targetMinor: 50000,
+          remainingMinor: -5000,
+        });
+        expect(summary.totalMinor).toBe(147000);
+      });
+    });
+
+    it('keeps the schema at 1 and the backup at 3', () => {
       expect(SCHEMA_VERSION).toBe(1);
-      expect(BACKUP_SCHEMA_VERSION).toBe(2);
+      expect(BACKUP_SCHEMA_VERSION).toBe(3);
     });
   });
 });
@@ -1896,6 +2292,64 @@ describe('categoryEntries', () => {
 
     expect(result.rows.map((row) => row.id)).toEqual(['entry-expense']);
     expect(result.totalMinor).toBe(400);
+  });
+
+  it('returns target progress with and without entries and omits hidden or uncategorized targets', async () => {
+    const { db, ledger, checking } = await setup();
+    await ledger.updateCategory('cat_groceries', {
+      name: 'Groceries',
+      side: 'expense',
+      monthlyTargetMinor: 50000,
+    });
+    await ledger.addExpense({
+      amountMinor: 42000,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+
+    const withEntries = await ledger.categoryEntries('2026-11', 'cat_groceries');
+    expect(withEntries.totalMinor).toBe(42000);
+    expect(withEntries.target).toEqual({
+      targetMinor: 50000,
+      remainingMinor: 8000,
+    });
+    expect(withEntries.rows).toHaveLength(1);
+
+    const noTarget = await ledger.categoryEntries('2026-11', 'cat_transport');
+    expect(noTarget.target).toBeUndefined();
+    expect('target' in noTarget).toBe(false);
+
+    await ledger.updateCategory('cat_fun', {
+      name: 'Fun',
+      side: 'expense',
+      monthlyTargetMinor: 20000,
+    });
+    const emptyWithTarget = await ledger.categoryEntries('2026-11', 'cat_fun');
+    expect(emptyWithTarget.rows).toEqual([]);
+    expect(emptyWithTarget.target).toEqual({
+      targetMinor: 20000,
+      remainingMinor: 20000,
+    });
+
+    await ledger.setCategoryArchived('cat_groceries', true);
+    const archived = await ledger.categoryEntries('2026-11', 'cat_groceries');
+    expect(archived.target).toBeUndefined();
+    expect('target' in archived).toBe(false);
+
+    await db.entries.add({
+      id: 'entry-uncategorized-target',
+      kind: 'expense',
+      date: '2026-11-05',
+      amountMinor: 100,
+      accountId: checking.id,
+    });
+    const uncategorized = await ledger.categoryEntries(
+      '2026-11',
+      UNCATEGORIZED_CATEGORY_ID,
+    );
+    expect(uncategorized.target).toBeUndefined();
+    expect('target' in uncategorized).toBe(false);
   });
 });
 
@@ -3347,9 +3801,9 @@ describe('transfer backup round-trip', () => {
     expect(await restored.listTransfers()).toHaveLength(1);
   });
 
-  it('keeps the schema at 1 and the backup at 2', () => {
+  it('keeps the schema at 1 and the backup at 3', () => {
     expect(SCHEMA_VERSION).toBe(1);
-    expect(BACKUP_SCHEMA_VERSION).toBe(2);
+    expect(BACKUP_SCHEMA_VERSION).toBe(3);
   });
 });
 
@@ -3457,6 +3911,61 @@ describe('backup operations', () => {
     expect(data.settings).toEqual({ currency: 'CAD', currencyExponent: 2 });
     expect('lastAccountId' in data.settings).toBe(false);
     expect('lastBackupAt' in data.settings).toBe(false);
+  });
+
+  it('carries category targets through readBackupData and restoreBackup', async () => {
+    const db = openDatabase();
+    const ledger = createLedger(db);
+    await ledger.initialize();
+    await db.categories.update('cat_groceries', { monthlyTargetMinor: 50000 });
+
+    const data = await ledger.readBackupData();
+    expect(
+      data.categories.find((category) => category.id === 'cat_groceries')
+        ?.monthlyTargetMinor,
+    ).toBe(50000);
+
+    const secondDb = openDatabase();
+    const second = createLedger(secondDb);
+    await second.initialize();
+    await second.restoreBackup(data);
+
+    const restored = (await second.listCategories()).find(
+      (category) => category.id === 'cat_groceries',
+    );
+    expect(restored?.monthlyTargetMinor).toBe(50000);
+  });
+
+  it('restores a v2 backup without adding target properties', async () => {
+    const db = openDatabase();
+    const ledger = createLedger(db);
+    await ledger.initialize();
+    const parsed = parseBackupFile(
+      JSON.stringify({
+        format: 'budget-backup',
+        schemaVersion: 2,
+        exportedAt: '2026-11-10T19:42:11.000Z',
+        data: {
+          accounts: [],
+          categories: [
+            { id: 'cat_food', name: 'Food', side: 'expense', archived: false },
+          ],
+          entries: [],
+          settings: { currency: 'CAD', currencyExponent: 2 },
+        },
+      }),
+    );
+
+    await ledger.restoreBackup(parsed.data);
+
+    const category = await db.categories.get('cat_food');
+    expect(category).toEqual({
+      id: 'cat_food',
+      name: 'Food',
+      side: 'expense',
+      archived: false,
+    });
+    expect('monthlyTargetMinor' in category!).toBe(false);
   });
 
   it('readBackupData throws before initialize', async () => {
@@ -4510,9 +5019,9 @@ describe('income backup round-trip', () => {
     ]);
   });
 
-  it('keeps the schema at 1 and the backup at 2', () => {
+  it('keeps the schema at 1 and the backup at 3', () => {
     expect(SCHEMA_VERSION).toBe(1);
-    expect(BACKUP_SCHEMA_VERSION).toBe(2);
+    expect(BACKUP_SCHEMA_VERSION).toBe(3);
   });
 });
 
@@ -5639,9 +6148,9 @@ describe('opening balance backup round-trip', () => {
     });
   });
 
-  it('keeps the schema at 1 and the backup at 2', () => {
+  it('keeps the schema at 1 and the backup at 3', () => {
     expect(SCHEMA_VERSION).toBe(1);
-    expect(BACKUP_SCHEMA_VERSION).toBe(2);
+    expect(BACKUP_SCHEMA_VERSION).toBe(3);
   });
 });
 
@@ -5847,9 +6356,9 @@ describe('remembered categories', () => {
     expect(settings.lastIncomeCategoryId).toBeUndefined();
   });
 
-  it('keeps the schema at 1 and the backup at 2', () => {
+  it('keeps the schema at 1 and the backup at 3', () => {
     expect(SCHEMA_VERSION).toBe(1);
-    expect(BACKUP_SCHEMA_VERSION).toBe(2);
+    expect(BACKUP_SCHEMA_VERSION).toBe(3);
   });
 });
 

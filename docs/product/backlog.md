@@ -21,7 +21,7 @@ the spreadsheet that gets abandoned in week three.
 | 6 | Track account balances | Enter opening balances and see what each account holds or owes. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 9 | Faster entry and a menu | Start an expense from any screen in two or three taps; reach every screen from one menu; the app remembers the last category used for expenses and for income. | Done — deployed 2026-12-12 at https://jj-kouakou.github.io/budget/ |
 | 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each and a recent-first picker with an All categories list, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Done — deployed 2026-12-13 |
-| 11 | Monthly category targets | Set an optional recurring monthly target for any expense or both-category and see the target, spent, and remaining or over on Home and in the category view for every month. | In progress — scope written 2026-12-30 |
+| 11 | Monthly category targets | Set an optional recurring monthly target for any expense or both-category and see the target, spent, and remaining or over on Home and in the category view for every month. | Done — built, reviewed, and closed 2026-12-30; release pending |
 
 ## Why this order
 
@@ -275,6 +275,16 @@ the spreadsheet that gets abandoned in week three.
   change; it adds one recurring monthly target per Expense/Both category,
   visible on Home and category detail for every month. Scope:
   `docs/product/slices/slice-11-scope.md`. Next gate: slice 11 architecture.
+- **The 2026-12-30 slice 11 close-out marked slice 11 done; no next slice is
+  scoped.** All eight tickets pass (25 test files, 957 tests), typecheck and
+  build are clean, and the review findings are resolved. The build added
+  optional monthly targets to categories, target progress to Home and category
+  detail, and backup schema v3 with a no-op v2 → v3 migration. No entry,
+  balance, income, transfer, opening, or spending total changed;
+  `SCHEMA_VERSION` stays `1` and `BACKUP_SCHEMA_VERSION` is `3`. Nothing
+  learned this slice adds or reorders backlog work: no next slice is defined,
+  and the feature-planning handoff remains the input for a future scope gate.
+  The next action is release, not another slice.
 
 ## Out of scope
 
