@@ -439,12 +439,12 @@ surface.
 
 **Acceptance**
 
-- [ ] Home month, scroll place, and Back origin work across tabs, categories,
+- [x] Home month, scroll place, and Back origin work across tabs, categories,
       entries, Categories, and Backup.
-- [ ] Deep links never dead-end; fallbacks replace, not push.
-- [ ] Zero-account and restore flows are unchanged and covered.
-- [ ] No new routes, data changes, visual restyle, or copy cleanup.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] Deep links never dead-end; fallbacks replace, not push.
+- [x] Zero-account and restore flows are unchanged and covered.
+- [x] No new routes, data changes, visual restyle, or copy cleanup.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 

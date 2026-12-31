@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UserEvent } from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   formatMonth,
   monthOf,
@@ -40,6 +40,11 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await db.delete();
+  vi.restoreAllMocks();
+  Object.defineProperty(window, 'scrollY', {
+    configurable: true,
+    value: 0,
+  });
 });
 
 describe('App', () => {
@@ -916,6 +921,318 @@ describe('App form returns', () => {
     expect(
       await screen.findByRole('heading', { name: formatMonth('2026-11') }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('App remembered place', () => {
+  const currentMonth = monthOf(todayLocalDate());
+
+  function topbarBack(): HTMLElement {
+    const topbar = document.querySelector<HTMLElement>('.app-topbar');
+    if (topbar === null) {
+      throw new Error('Expected app topbar');
+    }
+    return within(topbar).getByRole('button', { name: 'Back' });
+  }
+
+  async function openMoreItem(item: string) {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const dialog = await screen.findByRole('dialog', { name: 'More' });
+    await user.click(within(dialog).getByRole('button', { name: item }));
+    return user;
+  }
+
+  it('returns Home November on browser Back after visiting Income', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/?m=2026-11';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: formatMonth('2026-11') });
+
+    await user.click(screen.getByRole('button', { name: 'Income' }));
+    await screen.findByRole('heading', { name: 'Income' });
+
+    await act(async () => {
+      window.history.back();
+    });
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe('#/?m=2026-11'),
+    );
+    expect(
+      await screen.findByRole('heading', { name: formatMonth('2026-11') }),
+    ).toBeInTheDocument();
+  });
+
+  it('returns Home November on the Home tab after visiting Income', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/?m=2026-11';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: formatMonth('2026-11') });
+
+    await user.click(screen.getByRole('button', { name: 'Income' }));
+    await screen.findByRole('heading', { name: 'Income' });
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole(
+        'button',
+        { name: 'Home' },
+      ),
+    );
+
+    expect(window.location.hash).toBe('#/?m=2026-11');
+    expect(
+      await screen.findByRole('heading', { name: formatMonth('2026-11') }),
+    ).toBeInTheDocument();
+  });
+
+  it('returns Home November from Categories top Back', async () => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/?m=2026-11';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: formatMonth('2026-11') });
+
+    const user = await openMoreItem('Categories');
+    await screen.findByRole('heading', { name: 'Categories' });
+    await user.click(topbarBack());
+
+    expect(window.location.hash).toBe('#/?m=2026-11');
+    expect(
+      await screen.findByRole('heading', { name: formatMonth('2026-11') }),
+    ).toBeInTheDocument();
+  });
+
+  it('returns Income from Backup top Back', async () => {
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/income';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Income' });
+
+    const user = await openMoreItem('Backup');
+    await screen.findByRole('heading', { name: 'Backup' });
+    await user.click(topbarBack());
+
+    expect(window.location.hash).toBe('#/income');
+    expect(
+      await screen.findByRole('heading', { name: 'Income' }),
+    ).toBeInTheDocument();
+  });
+
+  it('falls back to remembered Home month on a deep-linked Backup', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/?m=2026-11';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: formatMonth('2026-11') });
+    await user.click(screen.getByRole('button', { name: 'Income' }));
+    await screen.findByRole('heading', { name: 'Income' });
+
+    window.location.hash = '#/backup';
+    await screen.findByRole('heading', { name: 'Backup' });
+    await user.click(topbarBack());
+
+    expect(window.location.hash).toBe('#/?m=2026-11');
+    expect(
+      await screen.findByRole('heading', { name: formatMonth('2026-11') }),
+    ).toBeInTheDocument();
+  });
+
+  it('falls back to remembered Home month on a deep-linked Add expense', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/?m=2026-11';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: formatMonth('2026-11') });
+    await user.click(screen.getByRole('button', { name: 'Income' }));
+    await screen.findByRole('heading', { name: 'Income' });
+
+    window.location.hash = '#/add';
+    await screen.findByRole('heading', { name: 'Add expense' });
+    await user.click(topbarBack());
+
+    expect(window.location.hash).toBe('#/?m=2026-11');
+    expect(
+      await screen.findByRole('heading', { name: formatMonth('2026-11') }),
+    ).toBeInTheDocument();
+  });
+
+  it('falls back from deep-linked Add income to Income', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/add/income';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Add income' });
+
+    await user.click(topbarBack());
+
+    expect(window.location.hash).toBe('#/income');
+    expect(
+      await screen.findByRole('heading', { name: 'Income' }),
+    ).toBeInTheDocument();
+  });
+
+  it('falls back from deep-linked Add transfer to Transfers', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    await ledger.addAccount({ name: 'Visa', type: 'credit' });
+    window.location.hash = '#/add/transfer';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Add transfer' });
+
+    await user.click(topbarBack());
+
+    expect(window.location.hash).toBe('#/transfers');
+    expect(
+      await screen.findByRole('heading', { name: 'Transfers' }),
+    ).toBeInTheDocument();
+  });
+
+  it('falls back from a deep-linked entry to Home', async () => {
+    const user = userEvent.setup();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    const entry = await ledger.addExpense({
+      amountMinor: 4500,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    window.location.hash = `#/entry/${entry.id}`;
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Correct expense' });
+
+    await user.click(topbarBack());
+
+    expect(window.location.hash).toBe(`#/?m=${currentMonth}`);
+    expect(
+      await screen.findByRole('heading', {
+        name: formatMonth(currentMonth),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('returns to the origin category when a corrected date moves the entry to December', async () => {
+    const user = userEvent.setup();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 4500,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    window.location.hash = '#/category?m=2026-11&c=cat_groceries';
+    render(<App ledger={ledger} />);
+    await user.click(
+      await screen.findByRole('button', { name: /45\.00 on 2026-11-02/ }),
+    );
+    await screen.findByRole('heading', { name: 'Correct expense' });
+    fireEvent.change(screen.getByLabelText('Date'), {
+      target: { value: '2026-12-05' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(
+        '#/category?m=2026-12&c=cat_groceries',
+      ),
+    );
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Groceries · December 2026',
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(topbarBack());
+
+    expect(window.location.hash).toBe(
+      '#/category?m=2026-11&c=cat_groceries',
+    );
+    expect(
+      await screen.findByText('No entries in this category this month.'),
+    ).toBeInTheDocument();
+  });
+
+  it('restores the Home list scroll position after returning from a category', async () => {
+    const user = userEvent.setup();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 4500,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    const scrollTo = vi
+      .spyOn(window, 'scrollTo')
+      .mockImplementation(() => {});
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
+    let scrollY = 0;
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      get: () => scrollY,
+    });
+    window.location.hash = '#/?m=2026-11';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: formatMonth('2026-11') });
+
+    scrollY = 240;
+    window.dispatchEvent(new Event('scroll'));
+    await user.click(
+      await screen.findByRole('button', { name: /^Groceries, / }),
+    );
+    await screen.findByRole('heading', { name: 'Groceries · November 2026' });
+    await user.click(topbarBack());
+    await screen.findByRole('heading', { name: formatMonth('2026-11') });
+
+    await waitFor(() =>
+      expect(scrollTo).toHaveBeenCalledWith(0, 240),
+    );
+  });
+
+  it('quick-adds from the bar, remembers the category, and returns Home', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = `#/?m=${currentMonth}`;
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', {
+      name: formatMonth(currentMonth),
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
+    await screen.findByRole('heading', { name: 'Add expense' });
+    await user.type(screen.getByLabelText('Amount'), '12.34');
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Groceries, Expenses category' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByRole('heading', {
+        name: formatMonth(currentMonth),
+      }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe(`#/?m=${currentMonth}`);
+    expect((await db.settings.get('app'))?.lastExpenseCategoryId).toBe(
+      'cat_groceries',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
+    await screen.findByRole('heading', { name: 'Add expense' });
+    expect(
+      screen.getByRole('button', { name: 'Groceries, Expenses category' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
