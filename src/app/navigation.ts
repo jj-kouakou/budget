@@ -193,8 +193,24 @@ export function useScrollRestoration(routeKey: string): void {
     const saved = scrollPositions.get(routeKey) ?? 0;
     let latest = saved;
     let frame = 0;
+    let restoreFrame = 0;
+    let restoreAttempts = 0;
 
-    window.scrollTo(0, saved);
+    const restore = () => {
+      window.scrollTo(0, saved);
+      const maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+      if (saved > maxScroll && restoreAttempts < 20) {
+        restoreAttempts += 1;
+        restoreFrame = window.requestAnimationFrame(restore);
+      } else {
+        restoreFrame = 0;
+      }
+    };
+
+    restore();
 
     const onScroll = () => {
       latest = window.scrollY;
@@ -211,6 +227,9 @@ export function useScrollRestoration(routeKey: string): void {
     return () => {
       if (frame !== 0) {
         window.cancelAnimationFrame(frame);
+      }
+      if (restoreFrame !== 0) {
+        window.cancelAnimationFrame(restoreFrame);
       }
       scrollPositions.set(routeKey, latest);
       window.removeEventListener('scroll', onScroll);

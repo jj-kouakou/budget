@@ -388,4 +388,35 @@ describe('useScrollRestoration', () => {
   it('tracks the route key in routeToHash form', () => {
     expect(routeToHash({ name: 'income' })).toBe('#/income');
   });
+
+  it('retries restoring until the route content is tall enough', () => {
+    const first = renderHook(() => useScrollRestoration('#/?m=2026-11'));
+    scrollY = 240;
+    window.dispatchEvent(new Event('scroll'));
+    first.unmount();
+
+    let height = 0;
+    const scrollHeight = vi
+      .spyOn(document.documentElement, 'scrollHeight', 'get')
+      .mockImplementation(() => height);
+    const queued: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      queued.push(callback);
+      return queued.length;
+    });
+    scrollTo.mockClear();
+
+    const second = renderHook(() => useScrollRestoration('#/?m=2026-11'));
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 240);
+
+    height = 2000;
+    const callback = queued.shift();
+    callback?.(0);
+
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 240);
+    second.unmount();
+    scrollHeight.mockRestore();
+  });
 });

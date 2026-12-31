@@ -1,7 +1,8 @@
 # Slice 12 Program Design Spec — Visible phone navigation and remembered place
 
 - **Gate:** Slice Program Design (workflow step 5).
-- **Status:** program design decided 2026-12-30; not built.
+- **Status:** program design decided 2026-12-30; built 2026-12-30; review
+  pending.
 - **Sources:** `docs/product/slices/slice-12-scope.md`,
   `docs/architecture/slices/slice-12-architecture.md`,
   `docs/agents/slice-12-architecture-handoff.md`,
@@ -239,8 +240,9 @@ its `m` parameter.
 | 1 | `AppShell` renders | `useScrollRestoration(routeKey)` | `routeKey = routeToHash(route)`. |
 | 2 | layout effect | read `scrollPositions.get(routeKey)` | First visit → `0`; returning → saved offset. |
 | 3 | layout effect | `window.scrollTo(0, saved)` | Restore before paint. |
+| 3a | layout effect | retry loop | If `saved` exceeds the current max scroll (content still loading), retry on rAF up to 20 attempts. |
 | 4 | scroll event | listener | Record `latest = window.scrollY`; schedule one rAF to write the map. |
-| 5 | route change/unmount | cleanup | Cancel pending frame; write `latest` to the old key; remove listener. |
+| 5 | route change/unmount | cleanup | Cancel pending frames; write `latest` to the old key; remove listener. |
 | 6 | next route | layout effect | Restore its saved offset or top. |
 
 `resetNavigationMemory()` clears the map and `lastHomeMonth`.
@@ -527,8 +529,24 @@ export function useScrollRestoration(routeKey: string): void {
     const saved = scrollPositions.get(routeKey) ?? 0;
     let latest = saved;
     let frame = 0;
+    let restoreFrame = 0;
+    let restoreAttempts = 0;
 
-    window.scrollTo(0, saved);
+    const restore = () => {
+      window.scrollTo(0, saved);
+      const maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+      if (saved > maxScroll && restoreAttempts < 20) {
+        restoreAttempts += 1;
+        restoreFrame = window.requestAnimationFrame(restore);
+      } else {
+        restoreFrame = 0;
+      }
+    };
+
+    restore();
 
     const onScroll = () => {
       latest = window.scrollY;
@@ -542,6 +560,7 @@ export function useScrollRestoration(routeKey: string): void {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       if (frame !== 0) window.cancelAnimationFrame(frame);
+      if (restoreFrame !== 0) window.cancelAnimationFrame(restoreFrame);
       scrollPositions.set(routeKey, latest);
       window.removeEventListener('scroll', onScroll);
     };
@@ -1359,7 +1378,7 @@ afterEach(() => {
 | History state guards | `readHistoryState` drops malformed/non-object state and treats missing/invalid depth as 0; `from` only when string; `moreMenu` only when `true`. |
 | Hash comparison and `from` | No-op compares target hash to raw `window.location.hash`; `from` stores `routeToHash(parseHash(window.location.hash))` (canonical), so `#/` still normalizes on Home navigation and existing tests stay green. |
 | Event constant | `NAVIGATE_EVENT = 'app:navigate'` exported from `router.ts`; navigation dispatches it; `useHashRoute` listens to it plus `hashchange`/`popstate`. |
-| Scroll rAF/flush details | `useScrollRestoration(routeKey)` layout effect restores saved/0, tracks latest scroll synchronously, persists via rAF, flushes on cleanup, removes listener. |
+| Scroll rAF/flush details | `useScrollRestoration(routeKey)` layout effect restores saved/0, retries on rAF up to 20 times while content is shorter than the saved offset, tracks latest scroll synchronously, persists via rAF, flushes on cleanup, removes listener. |
 | `resetNavigationMemory` | Clears `lastHomeMonth` and `scrollPositions`; test setup calls it after each test. |
 | Screen callback mapping | Fixed in §6.5; AddExpense fallback uses `homeMonthForTab`; AddIncome/Transfer fallbacks use their lists; EntryEditorScreen expense/income/transfer use `returnFromForm`/`goBack` as listed. |
 | Edit-mode Back label | Changes to `Cancel`; `onCancel(entry)` unchanged; tests updated. |

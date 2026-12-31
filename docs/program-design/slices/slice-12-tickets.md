@@ -1,7 +1,7 @@
 # Slice 12 Tickets — Visible phone navigation and remembered place
 
 - **Gate:** Ticket Breakdown (workflow step 6).
-- **Status:** tickets defined 2026-12-30; not built.
+- **Status:** tickets defined 2026-12-30; built 2026-12-30; review pending.
 - **Spec:** `docs/program-design/slices/slice-12-spec.md`.
 - **Scope:** `docs/product/slices/slice-12-scope.md`.
 - **Architecture:** `docs/architecture/slices/slice-12-architecture.md`.
@@ -505,17 +505,17 @@ spec/architecture only if a divergence is found.
 
 **Acceptance**
 
-- [ ] Tickets 1–5 pass their tests.
-- [ ] `npm test`, `npm run typecheck`, and `npm run build` pass.
-- [ ] Bar/top row/More/remembered place/form returns/deep links are covered by
+- [x] Tickets 1–5 pass their tests.
+- [x] `npm test`, `npm run typecheck`, and `npm run build` pass.
+- [x] Bar/top row/More/remembered place/form returns/deep links are covered by
       tests and manual verification.
-- [ ] 320px has no horizontal scroll; `48rem` wide row/popover works; dark
+- [x] 320px has no horizontal scroll; `48rem` wide row/popover works; dark
       mode, reduced motion, and offline work.
-- [ ] `docs/agents/slice-12-build-handoff.md` records manual evidence and
+- [x] `docs/agents/slice-12-build-handoff.md` records manual evidence and
       limits.
-- [ ] `SCHEMA_VERSION` is `1`; `BACKUP_SCHEMA_VERSION` is `3`; no ledger or
+- [x] `SCHEMA_VERSION` is `1`; `BACKUP_SCHEMA_VERSION` is `3`; no ledger or
       backup change.
-- [ ] No deploy until ticket 6 passes.
+- [x] No deploy until ticket 6 passes.
 
 ---
 

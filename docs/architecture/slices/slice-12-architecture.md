@@ -7,7 +7,7 @@ Home keeps its month across main sections; entry forms hide the bar and keep a
 clear Cancel plus top Back. Phone navigation only — no visual restyle, no
 content cleanup, no ledger or backup change.
 
-**Status:** architecture decided 2026-12-30; not built.
+**Status:** architecture decided 2026-12-30; built 2026-12-30; review pending.
 
 Extends `docs/architecture/north-star.md`,
 `docs/architecture/slices/slice-01-architecture.md`,
@@ -248,11 +248,14 @@ have separate places.
 1. On route change (`routeKey` changes), read the saved scroll for the new
    key; `window.scrollTo(0, saved ?? 0)` before paint via `useLayoutEffect`.
    First visits start at the top.
-2. Track the latest `window.scrollY` synchronously on scroll, persist it to the
+2. If the document is still shorter than the saved offset (for example while a
+   live query loads), retry on animation frames, up to 20 attempts, until the
+   document can scroll that far.
+3. Track the latest `window.scrollY` synchronously on scroll, persist it to the
    map with a `requestAnimationFrame` throttle, and flush the latest value on
    cleanup. This avoids reading scroll after the next screen's DOM has replaced
    the old one.
-3. Cleanup cancels the pending frame and removes the listener.
+4. Cleanup cancels pending frames and removes the listener.
 
 This restores place for Back, browser Back, tab switches, and returning from
 entry forms. It is in-memory only; a reload starts at the top. A screen whose
