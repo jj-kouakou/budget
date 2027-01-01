@@ -14,6 +14,7 @@ export type Route =
   | { name: 'add-income' }
   | { name: 'add-transfer' }
   | { name: 'accounts' }
+  | { name: 'account'; accountId: string }
   | { name: 'backup' }
   | { name: 'categories' }
   | { name: 'category'; month: MonthKey; categoryId: string }
@@ -21,14 +22,14 @@ export type Route =
   | { name: 'income' }
   | { name: 'transfers' };
 
-function parseEntryId(path: string): string | null {
-  const raw = path.slice('/entry/'.length);
+function parsePathSegment(path: string, prefix: string): string | null {
+  const raw = path.slice(prefix.length);
   if (raw === '' || raw.includes('/')) {
     return null;
   }
   try {
-    const entryId = decodeURIComponent(raw);
-    return entryId === '' ? null : entryId;
+    const segment = decodeURIComponent(raw);
+    return segment === '' ? null : segment;
   } catch {
     return null;
   }
@@ -52,6 +53,13 @@ export function parseHash(hash: string, today?: LocalDate): Route {
   }
   if (path === '/accounts') {
     return { name: 'accounts' };
+  }
+  if (path.startsWith('/accounts/')) {
+    const accountId = parsePathSegment(path, '/accounts/');
+    if (accountId === null) {
+      return { name: 'accounts' };
+    }
+    return { name: 'account', accountId };
   }
   if (path === '/backup') {
     return { name: 'backup' };
@@ -82,7 +90,7 @@ export function parseHash(hash: string, today?: LocalDate): Route {
   }
 
   if (path.startsWith('/entry/')) {
-    const entryId = parseEntryId(path);
+    const entryId = parsePathSegment(path, '/entry/');
     if (entryId === null) {
       return { name: 'home', month: currentMonth };
     }
@@ -104,6 +112,8 @@ export function routeToHash(route: Route): string {
       return '#/add/transfer';
     case 'accounts':
       return '#/accounts';
+    case 'account':
+      return `#/accounts/${encodeURIComponent(route.accountId)}`;
     case 'backup':
       return '#/backup';
     case 'categories':

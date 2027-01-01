@@ -1,18 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { AccountType, Settings } from '../../domain/types';
+import type { AccountType } from '../../domain/types';
 import { monthOf, todayLocalDate } from '../../domain/calendar';
-import {
-  formatAmount,
-  formatAmountInput,
-  parseSignedAmount,
-} from '../../domain/money';
+import { formatAmountInput, parseSignedAmount } from '../../domain/money';
 import type {
   AccountBalanceListItem,
   Ledger,
   LedgerErrorCode,
 } from '../../data/ledger';
 import { LedgerError } from '../../data/ledger';
+import { accountBalanceText } from '../accountBalance';
 import { ACCOUNT_TYPE_LABELS, ACCOUNT_TYPES } from '../labels';
 import { navigate } from '../navigation';
 
@@ -29,33 +26,6 @@ function accountErrorMessage(code: LedgerErrorCode): string {
     default:
       return 'Could not save the account. Try again.';
   }
-}
-
-function balanceText(
-  row: AccountBalanceListItem,
-  settings: Settings,
-): string {
-  const formatted = (amountMinor: number) =>
-    formatAmount(
-      amountMinor,
-      settings.currency,
-      settings.currencyExponent,
-    );
-
-  if (row.type === 'credit') {
-    if (row.balanceMinor < 0) {
-      return `${formatted(-row.balanceMinor)} owed`;
-    }
-    if (row.balanceMinor === 0) {
-      return `${formatted(0)} owed`;
-    }
-    return `${formatted(row.balanceMinor)} in credit`;
-  }
-
-  if (row.balanceMinor < 0) {
-    return `${formatted(row.balanceMinor)} overdrawn`;
-  }
-  return formatted(row.balanceMinor);
 }
 
 function ledgerSignedAmount(
@@ -451,13 +421,27 @@ export function AccountsScreen({ ledger }: { ledger: Ledger }) {
               </form>
             ) : (
               <>
-                <span className="account-name">{row.name}</span>
-                <span className="account-type">
-                  {ACCOUNT_TYPE_LABELS[row.type]}
-                </span>
-                <span className="account-balance">
-                  {balanceText(row, settings)}
-                </span>
+                <button
+                  type="button"
+                  className="account-open"
+                  disabled={rowBusy}
+                  aria-label={`View entries for ${row.name}, ${ACCOUNT_TYPE_LABELS[row.type]}, ${accountBalanceText(row.type, row.balanceMinor, settings)}`}
+                  onClick={() =>
+                    navigate({ name: 'account', accountId: row.id })
+                  }
+                >
+                  <span className="account-name">{row.name}</span>
+                  <span className="account-type">
+                    {ACCOUNT_TYPE_LABELS[row.type]}
+                  </span>
+                  <span className="account-balance">
+                    {accountBalanceText(
+                      row.type,
+                      row.balanceMinor,
+                      settings,
+                    )}
+                  </span>
+                </button>
                 <button
                   type="button"
                   disabled={rowBusy}

@@ -1,14 +1,20 @@
-import type { Account } from '../domain/types';
+import type { Account, Category, Entry } from '../domain/types';
 import type { BudgetDatabase } from './db';
 import { createEntry, requireOpeningAmount } from './ledgerEntryWrite';
 import {
   LedgerError,
+  UNCATEGORIZED_LABEL,
+  accountEffects,
   compareAccountsByCreation,
   openingDateFor,
   requireAccountName,
 } from './ledgerShared';
 import type {
   AccountBalanceListItem,
+  AccountEntries,
+  AccountEntryDirection,
+  AccountEntryKind,
+  AccountEntryListItem,
   AddAccountInput,
 } from './ledgerShared';
 
@@ -41,44 +47,16 @@ export function createAccountsApi(db: BudgetDatabase) {
         };
 
         for (const entry of entries) {
-          switch (entry.kind) {
-            case 'opening': {
-              if (!knownAccountIds.has(entry.accountId)) {
-                continue;
-              }
-              addEffect(balances, entry.accountId, entry.amountMinor);
-              addEffect(openingSums, entry.accountId, entry.amountMinor);
-              openingAccountIds.add(entry.accountId);
-              break;
-            }
-            case 'expense': {
-              if (knownAccountIds.has(entry.accountId)) {
-                addEffect(balances, entry.accountId, -entry.amountMinor);
-              }
-              break;
-            }
-            case 'income': {
-              if (knownAccountIds.has(entry.accountId)) {
-                addEffect(balances, entry.accountId, entry.amountMinor);
-              }
-              break;
-            }
-            case 'transfer': {
-              if (knownAccountIds.has(entry.accountId)) {
-                addEffect(balances, entry.accountId, -entry.amountMinor);
-              }
-              const destinationId = entry.toAccountId;
-              if (
-                destinationId !== undefined &&
-                knownAccountIds.has(destinationId)
-              ) {
-                addEffect(balances, destinationId, entry.amountMinor);
-              }
-              break;
-            }
-            default: {
-              const exhaustive: never = entry.kind;
-              throw new Error(`Unhandled entry kind: ${exhaustive}`);
+          if (
+            entry.kind === 'opening' &&
+            knownAccountIds.has(entry.accountId)
+          ) {
+            addEffect(openingSums, entry.accountId, entry.amountMinor);
+            openingAccountIds.add(entry.accountId);
+          }
+          for (const effect of accountEffects(entry)) {
+            if (knownAccountIds.has(effect.accountId)) {
+              addEffect(balances, effect.accountId, effect.amountMinor);
             }
           }
         }
@@ -97,6 +75,162 @@ export function createAccountsApi(db: BudgetDatabase) {
           };
         });
       });
+    },
+
+    async accountEntries(
+      accountId: string,
+    ): Promise<AccountEntries | null> {
+      return db.transaction(
+        'r',
+        db.accounts,
+        db.entries,
+        db.categories,
+        async () => {
+          const account = await db.accounts.get(accountId);
+          if (!account) {
+            return null;
+          }
+
+          const entries = await db.entries.toArray();
+          let balance = 0;
+          const affecting: Array<{
+            entry: Entry;
+            kind: AccountEntryKind;
+            direction: AccountEntryDirection;
+          }> = [];
+
+          for (const entry of entries) {
+            let effect = 0;
+            let affects = false;
+            for (const part of accountEffects(entry)) {
+              if (part.accountId === accountId) {
+                affects = true;
+                effect += part.amountMinor;
+              }
+            }
+            if (!affects) {
+              continue;
+            }
+            balance += effect;
+            if (entry.kind === 'opening') {
+              continue;
+            }
+            let kind: AccountEntryKind;
+            let direction: AccountEntryDirection;
+            if (entry.kind === 'expense') {
+              kind = 'expense';
+              direction = 'out';
+            } else if (entry.kind === 'income') {
+              kind = 'income';
+              direction = 'in';
+            } else {
+              kind = 'transfer';
+              direction = entry.accountId === accountId ? 'out' : 'in';
+            }
+            affecting.push({ entry, kind, direction });
+          }
+
+          affecting.sort(
+            (left, right) =>
+              right.entry.date.localeCompare(left.entry.date) ||
+              right.entry.id.localeCompare(left.entry.id),
+          );
+
+          const categoryIds = [
+            ...new Set(
+              affecting.flatMap(({ entry }) =>
+                (entry.kind === 'expense' || entry.kind === 'income') &&
+                entry.categoryId !== undefined
+                  ? [entry.categoryId]
+                  : [],
+              ),
+            ),
+          ];
+          const otherAccountIds = [
+            ...new Set(
+              affecting.flatMap(({ entry }) => {
+                if (entry.kind !== 'transfer') {
+                  return [];
+                }
+                const otherId =
+                  entry.accountId === accountId
+                    ? entry.toAccountId
+                    : entry.accountId;
+                return otherId === undefined || otherId === ''
+                  ? []
+                  : [otherId];
+              }),
+            ),
+          ];
+
+          const categories = await db.categories.bulkGet(categoryIds);
+          const categoryById = new Map<string, Category>();
+          categories.forEach((category, index) => {
+            const categoryId = categoryIds[index];
+            if (category && categoryId !== undefined) {
+              categoryById.set(categoryId, category);
+            }
+          });
+
+          const otherAccounts = await db.accounts.bulkGet(otherAccountIds);
+          const otherAccountById = new Map<string, Account>();
+          otherAccounts.forEach((other, index) => {
+            const otherId = otherAccountIds[index];
+            if (other && otherId !== undefined) {
+              otherAccountById.set(otherId, other);
+            }
+          });
+
+          const rows: AccountEntryListItem[] = affecting.map(
+            ({ entry, kind, direction }) => {
+              if (kind === 'transfer') {
+                const otherId =
+                  entry.accountId === accountId
+                    ? (entry.toAccountId ?? '')
+                    : entry.accountId;
+                const other =
+                  otherId === ''
+                    ? undefined
+                    : otherAccountById.get(otherId);
+                return {
+                  id: entry.id,
+                  kind: 'transfer',
+                  date: entry.date,
+                  amountMinor: entry.amountMinor,
+                  direction,
+                  categoryName: null,
+                  otherAccountId: otherId,
+                  otherAccountName: other?.name ?? 'Unknown account',
+                  otherAccountType: other?.type ?? null,
+                };
+              }
+              const category =
+                entry.categoryId === undefined
+                  ? undefined
+                  : categoryById.get(entry.categoryId);
+              return {
+                id: entry.id,
+                kind,
+                date: entry.date,
+                amountMinor: entry.amountMinor,
+                direction,
+                categoryName: category?.name ?? UNCATEGORIZED_LABEL,
+                otherAccountId: null,
+                otherAccountName: null,
+                otherAccountType: null,
+              };
+            },
+          );
+
+          return {
+            accountId,
+            accountName: account.name,
+            accountType: account.type,
+            balanceMinor: balance === 0 ? 0 : balance,
+            rows,
+          };
+        },
+      );
     },
 
     async addAccount(input: AddAccountInput): Promise<Account> {

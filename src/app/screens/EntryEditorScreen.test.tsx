@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { monthOf, todayLocalDate } from '../../domain/calendar';
+import { formatAmount } from '../../domain/money';
 import type { Account, Entry } from '../../domain/types';
 import { BudgetDatabase } from '../../data/db';
 import { createLedger } from '../../data/ledger';
@@ -747,5 +748,261 @@ describe('EntryEditorScreen stored categories', () => {
     expect(
       screen.getByRole('button', { name: 'Fun, Expenses category' }),
     ).toHaveFocus();
+  });
+});
+
+describe('EntryEditorScreen account origins', () => {
+  async function openFromAccountList(accountId: string, rowName: RegExp) {
+    window.location.hash = `#/accounts/${accountId}`;
+    render(<App ledger={ledger} />);
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: rowName }),
+    );
+    await screen.findByRole('heading', {
+      name: /^Correct (expense|income|transfer)$/,
+    });
+    return user;
+  }
+
+  it('saves an expense correction back to the account view', async () => {
+    const entry = await addExpense(4500, 'cat_groceries', '2026-11-02');
+    const user = await openFromAccountList(
+      checking.id,
+      /^Expense: Groceries,/,
+    );
+
+    await user.clear(screen.getByLabelText('Amount'));
+    await user.type(screen.getByLabelText('Amount'), '4.50');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/accounts/${checking.id}`),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Checking' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', {
+        name: /^Expense: Groceries, .*4\.50 out, 2026-11-02$/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `${formatAmount(-450, 'CAD', 2)} overdrawn`,
+        { selector: '.account-balance' },
+      ),
+    ).toBeInTheDocument();
+    expect((await db.entries.get(entry.id))?.amountMinor).toBe(450);
+  });
+
+  it('cancels an expense correction back to the account view unchanged', async () => {
+    const entry = await addExpense(4500, 'cat_groceries', '2026-11-02');
+    const user = await openFromAccountList(
+      checking.id,
+      /^Expense: Groceries,/,
+    );
+
+    await user.clear(screen.getByLabelText('Amount'));
+    await user.type(screen.getByLabelText('Amount'), '9.99');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/accounts/${checking.id}`),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: /^Expense: Groceries, .*45\.00 out, 2026-11-02$/,
+      }),
+    ).toBeInTheDocument();
+    expect(await db.entries.get(entry.id)).toEqual(entry);
+  });
+
+  it('removes the last entry and returns to the empty account view', async () => {
+    const entry = await addExpense(4500, 'cat_groceries', '2026-11-02');
+    const user = await openFromAccountList(
+      checking.id,
+      /^Expense: Groceries,/,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Remove entry' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/accounts/${checking.id}`),
+    );
+    expect(
+      await screen.findByText('No entries on this account yet.'),
+    ).toBeInTheDocument();
+    expect(await db.entries.get(entry.id)).toBeUndefined();
+  });
+
+  it('moves an expense to another account and returns to the origin account', async () => {
+    const savings = await ledger.addAccount({
+      name: 'Savings',
+      type: 'savings',
+    });
+    const entry = await addExpense(4500, 'cat_groceries', '2026-11-02');
+    const user = await openFromAccountList(
+      checking.id,
+      /^Expense: Groceries,/,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Savings · Savings' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/accounts/${checking.id}`),
+    );
+    expect(
+      await screen.findByText('No entries on this account yet.'),
+    ).toBeInTheDocument();
+    expect((await db.entries.get(entry.id))?.accountId).toBe(savings.id);
+  });
+
+  it('saves and removes income from the account view', async () => {
+    const entry = await ledger.addIncome({
+      amountMinor: 200000,
+      categoryId: 'cat_income_salary',
+      accountId: checking.id,
+      date: '2026-11-15',
+    });
+    const user = await openFromAccountList(
+      checking.id,
+      /^Income: Salary,/,
+    );
+
+    await user.clear(screen.getByLabelText('Amount'));
+    await user.type(screen.getByLabelText('Amount'), '2500.00');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/accounts/${checking.id}`),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: /^Income: Salary, .*2,500\.00 in, 2026-11-15$/,
+      }),
+    ).toBeInTheDocument();
+    expect((await db.entries.get(entry.id))?.amountMinor).toBe(250000);
+
+    await user.click(
+      screen.getByRole('button', { name: /^Income: Salary,/ }),
+    );
+    await screen.findByRole('heading', { name: 'Correct income' });
+    await user.click(
+      screen.getByRole('button', { name: 'Remove income' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/accounts/${checking.id}`),
+    );
+    expect(
+      await screen.findByText('No entries on this account yet.'),
+    ).toBeInTheDocument();
+    expect(await db.entries.get(entry.id)).toBeUndefined();
+  });
+
+  it('saves a transfer correction back to the source account', async () => {
+    const savings = await ledger.addAccount({
+      name: 'Savings',
+      type: 'savings',
+    });
+    const entry = await ledger.addTransfer({
+      amountMinor: 5000,
+      accountId: checking.id,
+      toAccountId: savings.id,
+      date: '2026-11-10',
+    });
+    const user = await openFromAccountList(
+      checking.id,
+      /^Transfer: to Savings · Savings,/,
+    );
+
+    await user.clear(screen.getByLabelText('Amount'));
+    await user.type(screen.getByLabelText('Amount'), '60.00');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/accounts/${checking.id}`),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: /^Transfer: to Savings · Savings, .*60\.00 out, 2026-11-10$/,
+      }),
+    ).toBeInTheDocument();
+    expect((await db.entries.get(entry.id))?.amountMinor).toBe(6000);
+  });
+
+  it('removes a transfer from the destination account view', async () => {
+    const savings = await ledger.addAccount({
+      name: 'Savings',
+      type: 'savings',
+    });
+    const entry = await ledger.addTransfer({
+      amountMinor: 5000,
+      accountId: checking.id,
+      toAccountId: savings.id,
+      date: '2026-11-10',
+    });
+    const user = await openFromAccountList(
+      savings.id,
+      /^Transfer: from Checking · Checking,/,
+    );
+
+    await user.clear(screen.getByLabelText('Amount'));
+    await user.type(screen.getByLabelText('Amount'), '60.00');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/accounts/${savings.id}`),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: /^Transfer: from Checking · Checking, .*60\.00 in, 2026-11-10$/,
+      }),
+    ).toBeInTheDocument();
+    expect((await db.entries.get(entry.id))?.amountMinor).toBe(6000);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /^Transfer: from Checking · Checking,/,
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Correct transfer' });
+    await user.click(
+      screen.getByRole('button', { name: 'Remove transfer' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/accounts/${savings.id}`),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Savings' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('No entries on this account yet.'),
+    ).toBeInTheDocument();
+    expect(await db.entries.get(entry.id)).toBeUndefined();
+  });
+
+  it('keeps the category fallback for a deep-linked entry at depth zero', async () => {
+    const entry = await addExpense(4500, 'cat_groceries', '2026-11-02');
+    window.location.hash = `#/entry/${entry.id}`;
+    render(<App ledger={ledger} />);
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Correct expense' });
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(
+        '#/category?m=2026-11&c=cat_groceries',
+      ),
+    );
   });
 });

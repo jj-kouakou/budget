@@ -24,7 +24,7 @@ replaces the spreadsheet that gets abandoned in week three.
 | 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each and a recent-first picker with an All categories list, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Done — deployed 2026-12-13 |
 | 11 | Monthly category targets | Set an optional recurring monthly target for any expense or both-category and see the target, spent, and remaining or over on Home and in the category view for every month. | Done — deployed 2026-12-30 at https://jj-kouakou.github.io/budget/ |
 | 12 | Visible phone navigation and remembered place | Move between Home, Income, Transfers, and Accounts in one tap from a bottom bar, start an expense from any main screen, always see where you are, and return to the screen, month, and place you left. | Done — deployed 2026-12-30 at https://jj-kouakou.github.io/budget/ |
-| 13 | See every entry on an account | Open any account to see every expense, income, and transfer that affected it, newest first, and correct an entry from there. | In progress — scope written 2027-01-01 |
+| 13 | See every entry on an account | Open any account to see every expense, income, and transfer that affected it, newest first, and correct an entry from there. | Done — built, reviewed, and closed 2027-01-01; release pending |
 
 ## Why this order
 
@@ -334,6 +334,16 @@ replaces the spreadsheet that gets abandoned in week three.
   and reconciliation markers stay out. Slice 6 deliberately deferred a
   per-account movement list; this slice pulls it now. Scope:
   `docs/product/slices/slice-13-scope.md`. Next gate: slice 13 architecture.
+- **The 2027-01-01 slice 13 close-out marked slice 13 done; no next slice is
+  scoped.** All six tickets pass (27 test files, 1051 tests), typecheck and
+  build are clean, and the review findings are resolved. Accounts now open into
+  a per-account list of every expense, income, and transfer with direction
+  copy, shared balance wording, and correction returns to the account view;
+  `SCHEMA_VERSION` stays `1` and `BACKUP_SCHEMA_VERSION` stays `3`. No entry,
+  balance, income, transfer, opening, spending total, target, category, or
+  backup format changed. Nothing learned this slice adds or reorders backlog
+  work: no next slice is defined, and the feature-planning handoff remains the
+  input for a future scope gate. The next action is release, not another slice.
 
 ## Out of scope
 

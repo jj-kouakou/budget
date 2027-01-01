@@ -872,6 +872,136 @@ describe('AccountsScreen add starting point', () => {
   });
 });
 
+describe('AccountsScreen open account', () => {
+  it('shows an open button with exact accessible names for checking and credit', async () => {
+    const ledger = createLedger(db);
+    await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+      openingBalanceMinor: 10000,
+    });
+    await ledger.addAccount({
+      name: 'Visa',
+      type: 'credit',
+      openingBalanceMinor: -5000,
+    });
+    renderScreen();
+
+    expect(
+      await screen.findByRole('button', {
+        name: `View entries for Checking, Checking, ${formatAmount(10000, 'CAD', 2)}`,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: `View entries for Visa, Credit card, ${formatAmount(5000, 'CAD', 2)} owed`,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('navigates to the account route when the open button is clicked', async () => {
+    const user = userEvent.setup();
+    const ledger = createLedger(db);
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    renderScreen();
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: `View entries for Checking, Checking, ${formatAmount(0, 'CAD', 2)}`,
+      }),
+    );
+
+    expect(window.location.hash).toBe(`#/accounts/${checking.id}`);
+  });
+
+  it('does not navigate when Rename or starting point is used', async () => {
+    const user = userEvent.setup();
+    const ledger = createLedger(db);
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    renderScreen();
+
+    await user.click(await screen.findByRole('button', { name: 'Rename' }));
+    expect(screen.getByLabelText('Rename Checking')).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Set starting point for Checking',
+      }),
+    );
+    expect(
+      screen.getByLabelText('Starting point for Checking'),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
+  });
+
+  it('hides the open button while a row editor is open and restores it on close', async () => {
+    const user = userEvent.setup();
+    const ledger = createLedger(db);
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    renderScreen();
+    const openName = `View entries for Checking, Checking, ${formatAmount(0, 'CAD', 2)}`;
+
+    expect(
+      await screen.findByRole('button', { name: openName }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    expect(
+      screen.queryByRole('button', { name: openName }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(
+      screen.getByRole('button', { name: openName }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Set starting point for Checking',
+      }),
+    );
+    expect(
+      screen.queryByRole('button', { name: openName }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(
+      screen.getByRole('button', { name: openName }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    const renameInput = screen.getByLabelText('Rename Checking');
+    await user.clear(renameInput);
+    await user.type(renameInput, 'Chequing');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByRole('button', {
+        name: `View entries for Chequing, Checking, ${formatAmount(0, 'CAD', 2)}`,
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Set starting point for Chequing',
+      }),
+    );
+    const openingInput = screen.getByLabelText(
+      'Starting point for Chequing',
+    );
+    await user.clear(openingInput);
+    await user.type(openingInput, '100.00');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByRole('button', {
+        name: `View entries for Chequing, Checking, ${formatAmount(10000, 'CAD', 2)}`,
+      }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('AccountsScreen restore entry', () => {
   it('navigates to the backup screen with zero accounts', async () => {
     const user = userEvent.setup();

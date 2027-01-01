@@ -3,7 +3,11 @@ import type { Ledger } from '../../data/ledger';
 import { UNCATEGORIZED_CATEGORY_ID } from '../../data/ledger';
 import { monthOf } from '../../domain/calendar';
 import { EntryEditor } from '../entryEditor';
-import { goBack, homeMonthForTab, returnFromForm } from '../navigation';
+import {
+  goBack,
+  homeMonthForTab,
+  returnFromEntryForm,
+} from '../navigation';
 
 function EntryGone({
   copy,
@@ -60,7 +64,7 @@ export function EntryEditorScreen({
         mode="edit"
         entryId={entryId}
         onSaved={(saved) =>
-          returnFromForm({
+          returnFromEntryForm({
             name: 'category',
             month: monthOf(saved.date),
             categoryId:
@@ -75,7 +79,7 @@ export function EntryEditorScreen({
             month,
             categoryId,
           );
-          returnFromForm(
+          returnFromEntryForm(
             remaining.rows.length === 0
               ? { name: 'home', month }
               : { name: 'category', month, categoryId },
@@ -105,8 +109,8 @@ export function EntryEditorScreen({
         kind="income"
         mode="edit"
         entryId={entryId}
-        onSaved={() => returnFromForm({ name: 'income' })}
-        onRemoved={() => returnFromForm({ name: 'income' })}
+        onSaved={() => returnFromEntryForm({ name: 'income' })}
+        onRemoved={() => returnFromEntryForm({ name: 'income' })}
         onCancel={() => goBack({ name: 'income' })}
         onNotFoundBack={() => goBack({ name: 'income' })}
       />
@@ -119,8 +123,8 @@ export function EntryEditorScreen({
       kind="transfer"
       mode="edit"
       entryId={entryId}
-      onSaved={() => returnFromForm({ name: 'transfers' })}
-      onRemoved={() => returnFromForm({ name: 'transfers' })}
+      onSaved={() => returnFromEntryForm({ name: 'transfers' })}
+      onRemoved={() => returnFromEntryForm({ name: 'transfers' })}
       onCancel={() => goBack({ name: 'transfers' })}
       onNotFoundBack={() => goBack({ name: 'transfers' })}
     />

@@ -4,6 +4,7 @@ import type { Ledger } from '../data/ledger';
 import { navigate } from './navigation';
 import { useHashRoute } from './router';
 import { AppShell } from './AppShell';
+import { AccountEntriesScreen } from './screens/AccountEntriesScreen';
 import { AccountsScreen } from './screens/AccountsScreen';
 import { AddExpenseScreen } from './screens/AddExpenseScreen';
 import { AddIncomeScreen } from './screens/AddIncomeScreen';
@@ -62,6 +63,14 @@ export function App({ ledger }: { ledger: Ledger }) {
       break;
     case 'accounts':
       screen = <AccountsScreen ledger={ledger} />;
+      break;
+    case 'account':
+      screen = (
+        <AccountEntriesScreen
+          ledger={ledger}
+          accountId={route.accountId}
+        />
+      );
       break;
     case 'backup':
       screen = (

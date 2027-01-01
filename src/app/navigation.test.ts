@@ -13,6 +13,7 @@ import {
   pushMoreMenuEntry,
   rememberHomeMonth,
   resetNavigationMemory,
+  returnFromEntryForm,
   returnFromForm,
   useScrollRestoration,
 } from './navigation';
@@ -194,6 +195,94 @@ describe('returnFromForm', () => {
   });
 });
 
+describe('returnFromEntryForm', () => {
+  it('uses history back when the origin is an account', () => {
+    window.location.hash = '#/entry/entry-1';
+    window.history.replaceState(
+      { appNav: { depth: 1, from: '#/accounts/acct-1' } },
+      '',
+    );
+    const back = vi
+      .spyOn(window.history, 'back')
+      .mockImplementation(() => {});
+
+    returnFromEntryForm({ name: 'home', month: '2026-11' });
+
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe('#/entry/entry-1');
+  });
+
+  it('delegates to returnFromForm for a matching category origin', () => {
+    window.location.hash = '#/entry/entry-1';
+    window.history.replaceState(
+      {
+        appNav: {
+          depth: 1,
+          from: '#/category?m=2026-11&c=cat_groceries',
+        },
+      },
+      '',
+    );
+    const back = vi
+      .spyOn(window.history, 'back')
+      .mockImplementation(() => {});
+
+    returnFromEntryForm({
+      name: 'category',
+      month: '2026-11',
+      categoryId: 'cat_groceries',
+    });
+
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('delegates to returnFromForm when the target differs', () => {
+    window.location.hash = '#/entry/entry-1';
+    window.history.replaceState(
+      { appNav: { depth: 1, from: '#/income' } },
+      '',
+    );
+
+    returnFromEntryForm({ name: 'home', month: '2026-11' });
+
+    expect(window.location.hash).toBe('#/?m=2026-11');
+    expect(window.history.state).toEqual({
+      appNav: { depth: 1, from: '#/income' },
+    });
+  });
+
+  it('replaces with the fallback at depth zero even with an account origin', () => {
+    window.location.hash = '#/entry/entry-1';
+    window.history.replaceState(
+      { appNav: { depth: 0, from: '#/accounts/acct-1' } },
+      '',
+    );
+    const back = vi
+      .spyOn(window.history, 'back')
+      .mockImplementation(() => {});
+
+    returnFromEntryForm({ name: 'income' });
+
+    expect(back).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe('#/income');
+    expect(window.history.state).toEqual({
+      appNav: { depth: 0, from: '#/accounts/acct-1' },
+    });
+  });
+
+  it('delegates to returnFromForm for malformed state', () => {
+    window.location.hash = '#/entry/entry-1';
+    window.history.replaceState(
+      { appNav: { depth: 1, from: 42 } },
+      '',
+    );
+
+    returnFromEntryForm({ name: 'transfers' });
+
+    expect(window.location.hash).toBe('#/transfers');
+  });
+});
+
 describe('home month memory', () => {
   it('defaults to the current month and remembers a viewed month', () => {
     expect(homeMonthForTab()).toBe(currentMonth);
@@ -219,6 +308,7 @@ describe('home month memory', () => {
       { name: 'income' as const },
       { name: 'transfers' as const },
       { name: 'accounts' as const },
+      { name: 'account' as const, accountId: 'acct-1' },
       { name: 'categories' as const },
       { name: 'backup' as const },
       { name: 'add' as const },
@@ -245,6 +335,7 @@ describe('route metadata', () => {
     { name: 'income' as const },
     { name: 'transfers' as const },
     { name: 'accounts' as const },
+    { name: 'account' as const, accountId: 'acct-1' },
     { name: 'categories' as const },
     { name: 'backup' as const },
     { name: 'add' as const },
@@ -260,6 +351,7 @@ describe('route metadata', () => {
       ['income', 'income'],
       ['transfers', 'transfers'],
       ['accounts', 'accounts'],
+      ['account', 'accounts'],
       ['categories', null],
       ['backup', null],
       ['add', null],
@@ -284,6 +376,7 @@ describe('route metadata', () => {
       ['income', null],
       ['transfers', null],
       ['accounts', null],
+      ['account', { name: 'accounts' }],
       ['categories', { name: 'home', month: '2026-11' }],
       ['backup', { name: 'home', month: '2026-11' }],
       ['add', { name: 'home', month: '2026-11' }],

@@ -16,6 +16,11 @@ import type { Ledger } from './ledgerShared';
 
 export type {
   AccountBalanceListItem,
+  AccountEffect,
+  AccountEntries,
+  AccountEntryDirection,
+  AccountEntryKind,
+  AccountEntryListItem,
   AddAccountInput,
   CategorizedEntryInput,
   CategoryEntries,

@@ -5813,6 +5813,418 @@ describe('setOpeningBalance', () => {
   });
 });
 
+describe('account entries', () => {
+  async function setup() {
+    const db = openDatabase();
+    const ledger = createLedger(db);
+    await ledger.initialize();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    const savings = await ledger.addAccount({
+      name: 'Savings',
+      type: 'savings',
+    });
+    const visa = await ledger.addAccount({
+      name: 'Visa',
+      type: 'credit',
+    });
+    return { db, ledger, checking, savings, visa };
+  }
+
+  it('returns null for an unknown account', async () => {
+    const { ledger } = await setup();
+
+    expect(await ledger.accountEntries('missing')).toBeNull();
+  });
+
+  it('returns account details, balance, and mixed movement rows', async () => {
+    const { db, ledger, checking, savings, visa } = await setup();
+    await db.entries.bulkAdd([
+      {
+        id: 'opening',
+        kind: 'opening',
+        date: '2026-11-01',
+        amountMinor: 10000,
+        accountId: checking.id,
+      },
+      {
+        id: 'expense-1',
+        kind: 'expense',
+        date: '2026-11-05',
+        amountMinor: 1234,
+        accountId: checking.id,
+        categoryId: 'cat_groceries',
+      },
+      {
+        id: 'income-1',
+        kind: 'income',
+        date: '2026-11-15',
+        amountMinor: 200000,
+        accountId: checking.id,
+        categoryId: 'cat_income_salary',
+      },
+      {
+        id: 'transfer-1',
+        kind: 'transfer',
+        date: '2026-11-10',
+        amountMinor: 5000,
+        accountId: checking.id,
+        toAccountId: savings.id,
+      },
+      {
+        id: 'savings-expense',
+        kind: 'expense',
+        date: '2026-11-07',
+        amountMinor: 700,
+        accountId: savings.id,
+        categoryId: 'cat_groceries',
+      },
+    ]);
+
+    expect(await ledger.accountEntries(checking.id)).toEqual({
+      accountId: checking.id,
+      accountName: 'Checking',
+      accountType: 'checking',
+      balanceMinor: 203766,
+      rows: [
+        {
+          id: 'income-1',
+          kind: 'income',
+          date: '2026-11-15',
+          amountMinor: 200000,
+          direction: 'in',
+          categoryName: 'Salary',
+          otherAccountId: null,
+          otherAccountName: null,
+          otherAccountType: null,
+        },
+        {
+          id: 'transfer-1',
+          kind: 'transfer',
+          date: '2026-11-10',
+          amountMinor: 5000,
+          direction: 'out',
+          categoryName: null,
+          otherAccountId: savings.id,
+          otherAccountName: 'Savings',
+          otherAccountType: 'savings',
+        },
+        {
+          id: 'expense-1',
+          kind: 'expense',
+          date: '2026-11-05',
+          amountMinor: 1234,
+          direction: 'out',
+          categoryName: 'Groceries',
+          otherAccountId: null,
+          otherAccountName: null,
+          otherAccountType: null,
+        },
+      ],
+    });
+
+    expect(await ledger.accountEntries(savings.id)).toMatchObject({
+      accountId: savings.id,
+      accountName: 'Savings',
+      accountType: 'savings',
+      balanceMinor: 4300,
+      rows: [
+        {
+          id: 'transfer-1',
+          kind: 'transfer',
+          direction: 'in',
+          amountMinor: 5000,
+          otherAccountId: checking.id,
+          otherAccountName: 'Checking',
+          otherAccountType: 'checking',
+        },
+        {
+          id: 'savings-expense',
+          kind: 'expense',
+          direction: 'out',
+          amountMinor: 700,
+          categoryName: 'Groceries',
+        },
+      ],
+    });
+    expect(await ledger.accountEntries(visa.id)).toMatchObject({
+      accountId: visa.id,
+      accountName: 'Visa',
+      accountType: 'credit',
+      balanceMinor: 0,
+      rows: [],
+    });
+
+    const balances = await ledger.listAccountBalances();
+    for (const account of [checking, savings, visa]) {
+      expect((await ledger.accountEntries(account.id))?.balanceMinor).toBe(
+        balanceRow(balances, account.id).balanceMinor,
+      );
+    }
+  });
+
+  it('sorts rows by date descending then id descending', async () => {
+    const { db, ledger, checking } = await setup();
+    await db.entries.bulkAdd([
+      {
+        id: 'entry-a',
+        kind: 'expense',
+        date: '2026-11-02',
+        amountMinor: 100,
+        accountId: checking.id,
+        categoryId: 'cat_groceries',
+      },
+      {
+        id: 'entry-b',
+        kind: 'expense',
+        date: '2026-11-02',
+        amountMinor: 200,
+        accountId: checking.id,
+        categoryId: 'cat_groceries',
+      },
+      {
+        id: 'entry-c',
+        kind: 'expense',
+        date: '2026-11-03',
+        amountMinor: 300,
+        accountId: checking.id,
+        categoryId: 'cat_groceries',
+      },
+    ]);
+
+    const result = await ledger.accountEntries(checking.id);
+
+    expect(result?.rows.map((row) => row.id)).toEqual([
+      'entry-c',
+      'entry-b',
+      'entry-a',
+    ]);
+  });
+
+  it('resolves archived, renamed, missing, and absent category names', async () => {
+    const { db, ledger, checking } = await setup();
+    await db.categories.update('cat_groceries', { archived: true });
+    await db.categories.update('cat_fun', { name: 'Entertainment' });
+    await db.entries.bulkAdd([
+      {
+        id: 'archived',
+        kind: 'expense',
+        date: '2026-11-01',
+        amountMinor: 100,
+        accountId: checking.id,
+        categoryId: 'cat_groceries',
+      },
+      {
+        id: 'renamed',
+        kind: 'expense',
+        date: '2026-11-02',
+        amountMinor: 200,
+        accountId: checking.id,
+        categoryId: 'cat_fun',
+      },
+      {
+        id: 'missing-category',
+        kind: 'expense',
+        date: '2026-11-03',
+        amountMinor: 300,
+        accountId: checking.id,
+        categoryId: 'cat_missing',
+      },
+      {
+        id: 'no-category',
+        kind: 'income',
+        date: '2026-11-04',
+        amountMinor: 400,
+        accountId: checking.id,
+      },
+    ]);
+
+    const result = await ledger.accountEntries(checking.id);
+    const names = Object.fromEntries(
+      (result?.rows ?? []).map((row) => [row.id, row.categoryName]),
+    );
+
+    expect(names).toEqual({
+      archived: 'Groceries',
+      renamed: 'Entertainment',
+      'missing-category': 'Uncategorized',
+      'no-category': 'Uncategorized',
+    });
+  });
+
+  it('resolves transfer counterparties and unknown or absent accounts', async () => {
+    const { db, ledger, checking, visa } = await setup();
+    await db.entries.bulkAdd([
+      {
+        id: 'to-visa',
+        kind: 'transfer',
+        date: '2026-11-04',
+        amountMinor: 500,
+        accountId: checking.id,
+        toAccountId: visa.id,
+      },
+      {
+        id: 'to-missing',
+        kind: 'transfer',
+        date: '2026-11-03',
+        amountMinor: 600,
+        accountId: checking.id,
+        toAccountId: 'acct-missing',
+      },
+      {
+        id: 'no-destination',
+        kind: 'transfer',
+        date: '2026-11-02',
+        amountMinor: 700,
+        accountId: checking.id,
+      },
+    ]);
+
+    const result = await ledger.accountEntries(checking.id);
+    const byId = new Map(
+      (result?.rows ?? []).map((row) => [row.id, row]),
+    );
+
+    expect(byId.get('to-visa')).toMatchObject({
+      kind: 'transfer',
+      direction: 'out',
+      otherAccountId: visa.id,
+      otherAccountName: 'Visa',
+      otherAccountType: 'credit',
+    });
+    expect(byId.get('to-missing')).toMatchObject({
+      otherAccountId: 'acct-missing',
+      otherAccountName: 'Unknown account',
+      otherAccountType: null,
+    });
+    expect(byId.get('no-destination')).toMatchObject({
+      otherAccountId: '',
+      otherAccountName: 'Unknown account',
+      otherAccountType: null,
+    });
+  });
+
+  it('returns empty rows for an empty account and an opening-only account', async () => {
+    const { ledger } = await setup();
+    const empty = await ledger.addAccount({
+      name: 'Empty',
+      type: 'checking',
+    });
+    const withOpening = await ledger.addAccount({
+      name: 'With opening',
+      type: 'savings',
+      openingBalanceMinor: 25000,
+    });
+
+    expect(await ledger.accountEntries(empty.id)).toMatchObject({
+      accountId: empty.id,
+      balanceMinor: 0,
+      rows: [],
+    });
+    expect(await ledger.accountEntries(withOpening.id)).toMatchObject({
+      accountId: withOpening.id,
+      balanceMinor: 25000,
+      rows: [],
+    });
+  });
+
+  it('lists a self-transfer once as out and nets it to zero', async () => {
+    const { db, ledger, checking } = await setup();
+    await db.entries.add({
+      id: 'self',
+      kind: 'transfer',
+      date: '2026-11-02',
+      amountMinor: 500,
+      accountId: checking.id,
+      toAccountId: checking.id,
+    });
+
+    const result = await ledger.accountEntries(checking.id);
+
+    expect(result?.balanceMinor).toBe(0);
+    expect(result?.rows).toEqual([
+      {
+        id: 'self',
+        kind: 'transfer',
+        date: '2026-11-02',
+        amountMinor: 500,
+        direction: 'out',
+        categoryName: null,
+        otherAccountId: checking.id,
+        otherAccountName: 'Checking',
+        otherAccountType: 'checking',
+      },
+    ]);
+  });
+
+  it('reads without writing accounts, entries, categories, or settings', async () => {
+    const { db, ledger, checking } = await setup();
+    await db.entries.add({
+      id: 'expense-1',
+      kind: 'expense',
+      date: '2026-11-02',
+      amountMinor: 100,
+      accountId: checking.id,
+      categoryId: 'cat_groceries',
+    });
+    const snapshot = async () => ({
+      accounts: await db.accounts.toArray(),
+      entries: await db.entries.toArray(),
+      categories: await db.categories.toArray(),
+      settings: await db.settings.toArray(),
+    });
+    const before = await snapshot();
+
+    await ledger.accountEntries(checking.id);
+
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('matches listAccountBalances for every account after ledger writes', async () => {
+    const db = openDatabase();
+    const ledger = createLedger(db);
+    await ledger.initialize();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+      openingBalanceMinor: 10000,
+    });
+    const visa = await ledger.addAccount({
+      name: 'Visa',
+      type: 'credit',
+      openingBalanceMinor: -24000,
+    });
+    await ledger.addAccount({ name: 'Empty', type: 'savings' });
+    await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    await ledger.addIncome({
+      amountMinor: 200000,
+      categoryId: 'cat_income_salary',
+      accountId: checking.id,
+      date: '2026-11-15',
+    });
+    await ledger.addTransfer({
+      amountMinor: 5000,
+      accountId: checking.id,
+      toAccountId: visa.id,
+      date: '2026-11-10',
+    });
+
+    const balances = await ledger.listAccountBalances();
+    for (const row of balances) {
+      expect((await ledger.accountEntries(row.id))?.balanceMinor).toBe(
+        row.balanceMinor,
+      );
+    }
+  });
+});
+
 describe('opening balance invariants', () => {
   async function setup() {
     const db = openDatabase();
