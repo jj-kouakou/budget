@@ -22,27 +22,14 @@ export type Route =
   | { name: 'income' }
   | { name: 'transfers' };
 
-function parseAccountId(path: string): string | null {
-  const raw = path.slice('/accounts/'.length);
+function parsePathSegment(path: string, prefix: string): string | null {
+  const raw = path.slice(prefix.length);
   if (raw === '' || raw.includes('/')) {
     return null;
   }
   try {
-    const accountId = decodeURIComponent(raw);
-    return accountId === '' ? null : accountId;
-  } catch {
-    return null;
-  }
-}
-
-function parseEntryId(path: string): string | null {
-  const raw = path.slice('/entry/'.length);
-  if (raw === '' || raw.includes('/')) {
-    return null;
-  }
-  try {
-    const entryId = decodeURIComponent(raw);
-    return entryId === '' ? null : entryId;
+    const segment = decodeURIComponent(raw);
+    return segment === '' ? null : segment;
   } catch {
     return null;
   }
@@ -68,7 +55,7 @@ export function parseHash(hash: string, today?: LocalDate): Route {
     return { name: 'accounts' };
   }
   if (path.startsWith('/accounts/')) {
-    const accountId = parseAccountId(path);
+    const accountId = parsePathSegment(path, '/accounts/');
     if (accountId === null) {
       return { name: 'accounts' };
     }
@@ -103,7 +90,7 @@ export function parseHash(hash: string, today?: LocalDate): Route {
   }
 
   if (path.startsWith('/entry/')) {
-    const entryId = parseEntryId(path);
+    const entryId = parsePathSegment(path, '/entry/');
     if (entryId === null) {
       return { name: 'home', month: currentMonth };
     }

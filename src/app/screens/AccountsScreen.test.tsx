@@ -971,6 +971,34 @@ describe('AccountsScreen open account', () => {
     expect(
       screen.getByRole('button', { name: openName }),
     ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    const renameInput = screen.getByLabelText('Rename Checking');
+    await user.clear(renameInput);
+    await user.type(renameInput, 'Chequing');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByRole('button', {
+        name: `View entries for Chequing, Checking, ${formatAmount(0, 'CAD', 2)}`,
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Set starting point for Chequing',
+      }),
+    );
+    const openingInput = screen.getByLabelText(
+      'Starting point for Chequing',
+    );
+    await user.clear(openingInput);
+    await user.type(openingInput, '100.00');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByRole('button', {
+        name: `View entries for Chequing, Checking, ${formatAmount(10000, 'CAD', 2)}`,
+      }),
+    ).toBeInTheDocument();
   });
 });
 

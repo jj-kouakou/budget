@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { monthOf, todayLocalDate } from '../../domain/calendar';
+import { formatAmount } from '../../domain/money';
 import type { Account, Entry } from '../../domain/types';
 import { BudgetDatabase } from '../../data/db';
 import { createLedger } from '../../data/ledger';
@@ -786,6 +787,12 @@ describe('EntryEditorScreen account origins', () => {
         name: /^Expense: Groceries, .*4\.50 out, 2026-11-02$/,
       }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `${formatAmount(-450, 'CAD', 2)} overdrawn`,
+        { selector: '.account-balance' },
+      ),
+    ).toBeInTheDocument();
     expect((await db.entries.get(entry.id))?.amountMinor).toBe(450);
   });
 
@@ -946,6 +953,26 @@ describe('EntryEditorScreen account origins', () => {
       /^Transfer: from Checking · Checking,/,
     );
 
+    await user.clear(screen.getByLabelText('Amount'));
+    await user.type(screen.getByLabelText('Amount'), '60.00');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/accounts/${savings.id}`),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: /^Transfer: from Checking · Checking, .*60\.00 in, 2026-11-10$/,
+      }),
+    ).toBeInTheDocument();
+    expect((await db.entries.get(entry.id))?.amountMinor).toBe(6000);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /^Transfer: from Checking · Checking,/,
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Correct transfer' });
     await user.click(
       screen.getByRole('button', { name: 'Remove transfer' }),
     );

@@ -2,9 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import type { Ledger } from '../../data/ledger';
 import { accountBalanceText } from '../accountBalance';
 import {
+  ACCOUNT_ENTRY_KIND_LABELS,
   accountEntryAccessibleName,
   accountEntryAmountText,
-  accountEntryKindLabel,
   accountEntryLabel,
 } from '../accountEntryCopy';
 import { ACCOUNT_TYPE_LABELS } from '../labels';
@@ -50,7 +50,7 @@ export function AccountEntriesScreen({
       <p className="account-view-summary">
         <span className="account-type">
           {ACCOUNT_TYPE_LABELS[entries.accountType]}
-        </span>{' '}
+        </span>{' · '}
         <span className="account-balance">
           {accountBalanceText(
             entries.accountType,
@@ -78,7 +78,7 @@ export function AccountEntriesScreen({
                 }
               >
                 <span className="account-entry-kind">
-                  {accountEntryKindLabel(row.kind)}
+                  {ACCOUNT_ENTRY_KIND_LABELS[row.kind]}
                 </span>
                 <span className="account-entry-label">
                   {accountEntryLabel(row)}

@@ -684,7 +684,9 @@ describe('App account view', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     const currentMonth = monthOf(todayLocalDate());
-    expect(window.location.hash).toBe(`#/?m=${currentMonth}`);
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/?m=${currentMonth}`),
+    );
     expect(
       await screen.findByRole('heading', {
         name: formatMonth(currentMonth),
@@ -808,6 +810,7 @@ describe('App navigation bar', () => {
     ['#/income', 'Income', 'Income'],
     ['#/transfers', 'Transfers', 'Transfers'],
     ['#/accounts', 'Accounts', 'Accounts'],
+    ['#/accounts/missing', 'Account not found', 'Accounts'],
     [
       '#/category?m=2026-11&c=cat_groceries',
       'Groceries · November 2026',
@@ -848,6 +851,7 @@ describe('App navigation bar', () => {
     ['#/income', 'Income', false],
     ['#/transfers', 'Transfers', false],
     ['#/accounts', 'Accounts', false],
+    ['#/accounts/missing', 'Account not found', true],
     ['#/categories', 'Categories', true],
     ['#/backup', 'Backup', true],
   ])('shows bar and More on %s with Back=%s', async (hash, heading, hasBack) => {
@@ -948,6 +952,7 @@ describe('App navigation bar', () => {
     '#/income',
     '#/transfers',
     '#/accounts',
+    '#/accounts/missing',
     '#/categories',
     '#/backup',
   ])('reaches Add expense from %s', async (hash) => {

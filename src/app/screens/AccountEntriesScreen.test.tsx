@@ -90,21 +90,31 @@ describe('AccountEntriesScreen', () => {
     expect(
       screen.getByText(money(1500), { selector: '.account-balance' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText('Checking', { selector: '.account-type' })
+        .closest('.account-view-summary'),
+    ).toHaveTextContent(`Checking · ${money(1500)}`);
     view.unmount();
 
-    renderScreen(overdrawn.id);
+    const overdrawnView = renderScreen(overdrawn.id);
     expect(
       await screen.findByText(`${money(-1234)} overdrawn`, {
         selector: '.account-balance',
       }),
     ).toBeInTheDocument();
-    view.unmount();
+    expect(
+      screen.getByText('Savings', { selector: '.account-type' }),
+    ).toBeInTheDocument();
+    overdrawnView.unmount();
 
     const visaView = renderScreen(visa.id);
     expect(
       await screen.findByText(`${money(5000)} owed`, {
         selector: '.account-balance',
       }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Credit card', { selector: '.account-type' }),
     ).toBeInTheDocument();
     visaView.unmount();
 

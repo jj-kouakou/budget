@@ -128,7 +128,7 @@ path, or backup format changes. `SCHEMA_VERSION` stays `1`;
 | `app/AccountsScreen.tsx` | Wraps name/type/balance in an open button navigating to the account route; imports `accountBalanceText` instead of local `balanceText`; keeps rename, starting point, add, Start logging, Restore. |
 | `app/screens/AccountEntriesScreen.tsx` (new) | Reads `accountEntries(accountId)` and settings through `Ledger`; renders loading, not-found, empty, and list states; row buttons navigate to `entry`. |
 | `app/accountBalance.ts` (new) | `accountBalanceText(type, balanceMinor, settings)` shared by Accounts and the account view. |
-| `app/accountEntryCopy.ts` (new) | `accountEntryKindLabel`, `accountEntryLabel`, `accountEntryAmountText`, `accountEntryAccessibleName` for row copy and spoken labels. |
+| `app/accountEntryCopy.ts` (new) | `ACCOUNT_ENTRY_KIND_LABELS`, `accountEntryLabel`, `accountEntryAmountText`, `accountEntryAccessibleName` for row copy and spoken labels. |
 | `app/screens/EntryEditorScreen.tsx` | Uses `returnFromEntryForm` for save/remove of expense, income, and transfer; cancel/top Back/not-found keep `goBack`. |
 | `data/ledgerShared.ts` | Adds `AccountEntryKind`, `AccountEntryDirection`, `AccountEntryListItem`, `AccountEntries`, `AccountEffect`, `accountEffects(entry)`, and `Ledger.accountEntries`. |
 | `data/ledger.ts` | Re-exports the new types; `createLedger` composition unchanged (picks up `accountEntries` from `createAccountsApi`). |
@@ -210,17 +210,17 @@ export type Route =
   | { name: 'transfers' };
 ```
 
-Add next to `parseEntryId`:
+Replace the duplicate per-route segment parsers with one shared helper:
 
 ```ts
-function parseAccountId(path: string): string | null {
-  const raw = path.slice('/accounts/'.length);
+function parsePathSegment(path: string, prefix: string): string | null {
+  const raw = path.slice(prefix.length);
   if (raw === '' || raw.includes('/')) {
     return null;
   }
   try {
-    const accountId = decodeURIComponent(raw);
-    return accountId === '' ? null : accountId;
+    const segment = decodeURIComponent(raw);
+    return segment === '' ? null : segment;
   } catch {
     return null;
   }
@@ -232,7 +232,7 @@ the generic month/category handling:
 
 ```ts
 if (path.startsWith('/accounts/')) {
-  const accountId = parseAccountId(path);
+  const accountId = parsePathSegment(path, '/accounts/');
   if (accountId === null) {
     return { name: 'accounts' };
   }
@@ -643,15 +643,11 @@ import {
 import { formatAmount } from '../domain/money';
 import { accountWithTypeLabel } from './labels';
 
-const KIND_LABELS: Record<AccountEntryKind, string> = {
+export const ACCOUNT_ENTRY_KIND_LABELS: Record<AccountEntryKind, string> = {
   expense: 'Expense',
   income: 'Income',
   transfer: 'Transfer',
 };
-
-export function accountEntryKindLabel(kind: AccountEntryKind): string {
-  return KIND_LABELS[kind];
-}
 
 export function accountEntryLabel(row: AccountEntryListItem): string {
   if (row.kind !== 'transfer') {
@@ -687,7 +683,7 @@ export function accountEntryAccessibleName(
   row: AccountEntryListItem,
   settings: Settings,
 ): string {
-  return `${accountEntryKindLabel(row.kind)}: ${accountEntryLabel(row)}, ${accountEntryAmountText(accountType, row, settings)}, ${row.date}`;
+  return `${ACCOUNT_ENTRY_KIND_LABELS[row.kind]}: ${accountEntryLabel(row)}, ${accountEntryAmountText(accountType, row, settings)}, ${row.date}`;
 }
 ```
 
@@ -762,9 +758,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import type { Ledger } from '../../data/ledger';
 import { accountBalanceText } from '../accountBalance';
 import {
+  ACCOUNT_ENTRY_KIND_LABELS,
   accountEntryAccessibleName,
   accountEntryAmountText,
-  accountEntryKindLabel,
   accountEntryLabel,
 } from '../accountEntryCopy';
 import { ACCOUNT_TYPE_LABELS } from '../labels';
@@ -810,7 +806,7 @@ export function AccountEntriesScreen({
       <p className="account-view-summary">
         <span className="account-type">
           {ACCOUNT_TYPE_LABELS[entries.accountType]}
-        </span>{' '}
+        </span>{' · '}
         <span className="account-balance">
           {accountBalanceText(
             entries.accountType,
@@ -838,7 +834,7 @@ export function AccountEntriesScreen({
                 }
               >
                 <span className="account-entry-kind">
-                  {accountEntryKindLabel(row.kind)}
+                  {ACCOUNT_ENTRY_KIND_LABELS[row.kind]}
                 </span>
                 <span className="account-entry-label">
                   {accountEntryLabel(row)}
@@ -1302,7 +1298,7 @@ so the real history/shell path runs.
 
 | Architecture/handoff question | Resolution |
 |---|---|
-| Exact account hash and invalid paths | `#/accounts/<encodeURIComponent(id)>`; `parseAccountId` rejects empty, `/`, empty decode, bad encoding → `{ name: 'accounts' }`; query ignored. |
+| Exact account hash and invalid paths | `#/accounts/<encodeURIComponent(id)>`; shared `parsePathSegment(path, prefix)` rejects empty, `/`, empty decode, bad encoding → `{ name: 'accounts' }`; query ignored. |
 | Route metadata | `account`: section `accounts`, form false, back `{ name: 'accounts' }`; `homeTabRoute` falls through to remembered/current Home; Accounts tab from account view navigates to `#/accounts`. |
 | `returnFromEntryForm` exact rule | Back only when depth > 0 and `parseHash(from).name === 'account'`; otherwise call `returnFromForm(fallbackTarget)`; depth 0 always delegates. |
 | `accountEffects` shape and refactor | Pure helper in `ledgerShared` returning `{ accountId, amountMinor }[]`; `listAccountBalances` and `accountEntries` both use it; existing balance output unchanged. |

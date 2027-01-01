@@ -366,7 +366,7 @@ export function AccountEntriesScreen({
 
 | Helper | Rule |
 |---|---|
-| `accountEntryKindLabel(kind)` | `Expense` / `Income` / `Transfer` |
+| `ACCOUNT_ENTRY_KIND_LABELS[kind]` | `Expense` / `Income` / `Transfer` |
 | `accountEntryLabel(row)` | expense/income → `row.categoryName`; transfer → `to <other>` when out, `from <other>` when in; `<other>` is `accountWithTypeLabel(row.otherAccountName ?? 'Unknown account', row.otherAccountType)` |
 | `accountEntryAmountText(accountType, row, settings)` | format `row.amountMinor` with `formatAmount`; checking/savings → `<amount> out` or `<amount> in`; credit → `<amount> more owed` or `<amount> less owed` |
 | `accountEntryAccessibleName(accountType, row, settings)` | `<kind label>: <label>, <amount text>, <date>` |
@@ -503,7 +503,7 @@ export function accountBalanceText(
 ): string;
 
 // app/accountEntryCopy.ts
-export function accountEntryKindLabel(kind: AccountEntryKind): string;
+export const ACCOUNT_ENTRY_KIND_LABELS: Record<AccountEntryKind, string>;
 export function accountEntryLabel(row: AccountEntryListItem): string;
 export function accountEntryAmountText(
   accountType: AccountType,

@@ -138,8 +138,8 @@ route/navigation rows.
 
 - `app/router.ts`:
   - add `{ name: 'account'; accountId: string }` to `Route`;
-  - add `parseAccountId(path)` exactly as §5.1 (reject empty, `/`, empty
-    decode, bad encoding);
+  - use shared `parsePathSegment(path, prefix)` exactly as §5.1 (reject empty,
+    `/`, empty decode, bad encoding);
   - in `parseHash`, handle `/accounts/<id>` after the exact `/accounts` check
     and return `{ name: 'account', accountId }` or fall back to
     `{ name: 'accounts' }`;
@@ -215,7 +215,7 @@ and entry-list CSS, §8.6, §8.8 account route coverage, §11 helper/screen rows
   balance rendering. Copy and behavior unchanged; do not add the open button
   yet (ticket 4).
 - `app/accountEntryCopy.ts`: add the four helpers exactly as §6.2
-  (`accountEntryKindLabel`, `accountEntryLabel`, `accountEntryAmountText`,
+  (`ACCOUNT_ENTRY_KIND_LABELS`, `accountEntryLabel`, `accountEntryAmountText`,
   `accountEntryAccessibleName`) with exact out/in and more/less owed copy.
 - `app/screens/AccountEntriesScreen.tsx`: implement exactly as §6.4:
   `useLiveQuery` for `accountEntries(accountId)` and settings; loading; null →

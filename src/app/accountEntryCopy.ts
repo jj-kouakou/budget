@@ -7,15 +7,11 @@ import type {
 import { formatAmount } from '../domain/money';
 import { accountWithTypeLabel } from './labels';
 
-const KIND_LABELS: Record<AccountEntryKind, string> = {
+export const ACCOUNT_ENTRY_KIND_LABELS: Record<AccountEntryKind, string> = {
   expense: 'Expense',
   income: 'Income',
   transfer: 'Transfer',
 };
-
-export function accountEntryKindLabel(kind: AccountEntryKind): string {
-  return KIND_LABELS[kind];
-}
 
 export function accountEntryLabel(row: AccountEntryListItem): string {
   if (row.kind !== 'transfer') {
@@ -51,5 +47,5 @@ export function accountEntryAccessibleName(
   row: AccountEntryListItem,
   settings: Settings,
 ): string {
-  return `${accountEntryKindLabel(row.kind)}: ${accountEntryLabel(row)}, ${accountEntryAmountText(accountType, row, settings)}, ${row.date}`;
+  return `${ACCOUNT_ENTRY_KIND_LABELS[row.kind]}: ${accountEntryLabel(row)}, ${accountEntryAmountText(accountType, row, settings)}, ${row.date}`;
 }
