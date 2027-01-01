@@ -478,6 +478,97 @@ describe('App backup and restore', () => {
 
 });
 
+describe('App account view', () => {
+  it('renders the account view from a deep link with Accounts current and Add expense reachable', async () => {
+    const user = userEvent.setup();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    window.location.hash = `#/accounts/${checking.id}`;
+
+    render(<App ledger={ledger} />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Checking' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', {
+        name: /^Expense: Groceries, .*out, 2026-11-02$/,
+      }),
+    ).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .find((button) => button.getAttribute('aria-current') === 'page')
+        ?.textContent,
+    ).toBe('Accounts');
+    expect(screen.getByRole('button', { name: 'More' })).toBeInTheDocument();
+    expect(queryTopbarBack()).not.toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
+    expect(window.location.hash).toBe('#/add');
+    expect(
+      await screen.findByRole('heading', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+  });
+
+  it('replaces with Accounts from top Back on an account deep link', async () => {
+    const user = userEvent.setup();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    window.location.hash = `#/accounts/${checking.id}`;
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Checking' });
+
+    await user.click(topbarBack());
+
+    expect(window.location.hash).toBe('#/accounts');
+    expect(
+      await screen.findByRole('heading', { name: 'Accounts' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows not found for an unknown account and Go to Accounts works', async () => {
+    const user = userEvent.setup();
+    await ledger.addAccount({ name: 'Checking', type: 'checking' });
+    window.location.hash = '#/accounts/missing';
+    render(<App ledger={ledger} />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Account not found' }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Go to Accounts' }),
+    );
+
+    expect(window.location.hash).toBe('#/accounts');
+    expect(
+      await screen.findByRole('heading', { name: 'Accounts' }),
+    ).toBeInTheDocument();
+  });
+
+  it('redirects an account deep link to Accounts when no accounts exist', async () => {
+    window.location.hash = '#/accounts/missing';
+    render(<App ledger={ledger} />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Accounts' }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/accounts');
+  });
+});
+
 describe('App navigation bar', () => {
   const currentMonth = monthOf(todayLocalDate());
   const currentHomeHash = `#/?m=${currentMonth}`;
