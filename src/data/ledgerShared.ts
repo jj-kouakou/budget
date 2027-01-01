@@ -29,6 +29,63 @@ export interface AccountBalanceListItem {
   hasOpeningBalance: boolean;
 }
 
+export type AccountEntryKind = 'expense' | 'income' | 'transfer';
+export type AccountEntryDirection = 'out' | 'in';
+
+export interface AccountEntryListItem {
+  id: string;
+  kind: AccountEntryKind;
+  date: LocalDate;
+  amountMinor: number;
+  direction: AccountEntryDirection;
+  categoryName: string | null;
+  otherAccountId: string | null;
+  otherAccountName: string | null;
+  otherAccountType: AccountType | null;
+}
+
+export interface AccountEntries {
+  accountId: string;
+  accountName: string;
+  accountType: AccountType;
+  balanceMinor: number;
+  rows: AccountEntryListItem[];
+}
+
+export interface AccountEffect {
+  accountId: string;
+  amountMinor: number;
+}
+
+export function accountEffects(entry: Entry): AccountEffect[] {
+  switch (entry.kind) {
+    case 'opening':
+      return [{ accountId: entry.accountId, amountMinor: entry.amountMinor }];
+    case 'expense':
+      return [
+        { accountId: entry.accountId, amountMinor: -entry.amountMinor },
+      ];
+    case 'income':
+      return [{ accountId: entry.accountId, amountMinor: entry.amountMinor }];
+    case 'transfer': {
+      const effects: AccountEffect[] = [
+        { accountId: entry.accountId, amountMinor: -entry.amountMinor },
+      ];
+      if (entry.toAccountId !== undefined) {
+        effects.push({
+          accountId: entry.toAccountId,
+          amountMinor: entry.amountMinor,
+        });
+      }
+      return effects;
+    }
+    default: {
+      const exhaustive: never = entry.kind;
+      throw new Error(`Unhandled entry kind: ${exhaustive}`);
+    }
+  }
+}
+
 export interface CategorizedEntryInput {
   amountMinor: number;
   categoryId: string;
@@ -154,6 +211,7 @@ export interface Ledger {
   initialize(): Promise<void>;
   listAccounts(): Promise<Account[]>;
   listAccountBalances(): Promise<AccountBalanceListItem[]>;
+  accountEntries(accountId: string): Promise<AccountEntries | null>;
   addAccount(input: AddAccountInput): Promise<Account>;
   setOpeningBalance(
     accountId: string,
