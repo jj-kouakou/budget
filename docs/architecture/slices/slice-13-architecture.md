@@ -8,7 +8,7 @@ kept. Phone UI and one read model only — no new entry kind, no stored shape,
 no backup change, no statement import, notes, filters, or global list.
 
 **Status:** architecture decided 2027-01-01; built and reviewed 2027-01-01;
-closed out 2027-01-01; release pending.
+closed out 2027-01-01; deployed 2027-01-01.
 
 Extends `docs/architecture/north-star.md`,
 `docs/architecture/slices/slice-02-architecture.md`,

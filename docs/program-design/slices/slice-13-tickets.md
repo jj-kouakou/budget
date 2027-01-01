@@ -2,7 +2,7 @@
 
 - **Gate:** Ticket Breakdown (workflow step 6).
 - **Status:** tickets defined 2027-01-01; built, reviewed, and closed out
-  2027-01-01; release pending.
+  2027-01-01; deployed 2027-01-01.
 - **Spec:** `docs/program-design/slices/slice-13-spec.md`.
 - **Scope:** `docs/product/slices/slice-13-scope.md`.
 - **Architecture:** `docs/architecture/slices/slice-13-architecture.md`.

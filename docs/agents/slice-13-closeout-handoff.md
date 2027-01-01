@@ -13,11 +13,12 @@ updated the backlog.
 
 | Ref | Commit | Meaning |
 |---|---|---|
-| `slice-13` | `TBD` | build, review record, and close-out docs |
-| `master` | `TBD` | `--no-ff` merge of `slice-13`; pushed |
-| `slice-13-complete` | `TBD` | release tag |
+| `slice-13` | `4e9f7ff` | build, review record, and close-out docs |
+| `master` | `59ad04f` | `--no-ff` merge of `slice-13`; pushed |
+| `slice-13-complete` | `59ad04f` | release tag |
 
-Release verification is recorded below after merge and deploy.
+Slice 13 is built, reviewed, closed out, merged, pushed, tagged, and deployed.
+Release verification is below.
 
 ## 1. All tickets pass their tests — confirmed
 
@@ -164,6 +165,18 @@ full runs passed 1051/1051, including the final run at close-out. One scoped
 run exposed an async hash assertion in the new Add-expense-from-account test;
 it now waits with `waitFor`. No test was skipped, removed, or weakened.
 
-## Release
+## Release — verified 2027-01-01
 
-Pending merge, tag, push, and deploy verification.
+- `git merge --no-ff slice-13` produced `59ad04f` on `master`; the merge tree
+  equals `slice-13`.
+- Pushed `1ebe8a3..59ad04f` to `origin/master`; pushed tag
+  `slice-13-complete`.
+- GitHub Actions “Deploy to GitHub Pages” run `53188574244` completed with
+  build and deploy green.
+- The live site at https://jj-kouakou.github.io/budget/ returns `200` and
+  serves `assets/index-CrGglcwp.js` and `assets/index-C297PDPu.css`, the same
+  hashes as the local production build. The live bundle contains
+  `accountEntries`, `account-entry-list`, and `View entries for`; the live CSS
+  contains `account-open` and `account-entry-list`.
+- The release step is done. No next slice is scoped; the feature-planning
+  handoff remains the input for a future scope gate.
