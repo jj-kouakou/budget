@@ -617,6 +617,156 @@ describe('App account view', () => {
     ).toBeInTheDocument();
     expect(window.location.hash).toBe('#/accounts');
   });
+
+  it('opens an account from Accounts, edits an entry, and returns to Accounts', async () => {
+    const user = userEvent.setup();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    window.location.hash = '#/accounts';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Accounts' });
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: /^View entries for Checking,/,
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Checking' });
+    await user.click(
+      await screen.findByRole('button', {
+        name: /^Expense: Groceries,/,
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Correct expense' });
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/accounts/${checking.id}`),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: /^Expense: Groceries,/,
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(topbarBack());
+    expect(
+      await screen.findByRole('heading', { name: 'Accounts' }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/accounts');
+  });
+
+  it('saves Add expense from the account view to Home at the entry month', async () => {
+    const user = userEvent.setup();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    window.location.hash = `#/accounts/${checking.id}`;
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Checking' });
+
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
+    await screen.findByRole('heading', { name: 'Add expense' });
+    await user.type(screen.getByLabelText('Amount'), '12.34');
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Groceries, Expenses category' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    const currentMonth = monthOf(todayLocalDate());
+    expect(window.location.hash).toBe(`#/?m=${currentMonth}`);
+    expect(
+      await screen.findByRole('heading', {
+        name: formatMonth(currentMonth),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('restores a backup while an account view is open and shows not found when it disappears', async () => {
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    window.location.hash = `#/accounts/${checking.id}`;
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Checking' });
+
+    await ledger.restoreBackup(restoredData(true));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Account not found' }),
+    ).toBeInTheDocument();
+  });
+
+  it('restores account-list and account-view scroll positions separately', async () => {
+    const user = userEvent.setup();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    await ledger.addExpense({
+      amountMinor: 1234,
+      categoryId: 'cat_groceries',
+      accountId: checking.id,
+      date: '2026-11-02',
+    });
+    const scrollTo = vi
+      .spyOn(window, 'scrollTo')
+      .mockImplementation(() => {});
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
+    let scrollY = 0;
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      get: () => scrollY,
+    });
+    window.location.hash = '#/accounts';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Accounts' });
+
+    scrollY = 120;
+    window.dispatchEvent(new Event('scroll'));
+    await user.click(
+      await screen.findByRole('button', {
+        name: /^View entries for Checking,/,
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Checking' });
+
+    scrollY = 80;
+    window.dispatchEvent(new Event('scroll'));
+    await user.click(
+      await screen.findByRole('button', {
+        name: /^Expense: Groceries,/,
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Correct expense' });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await screen.findByRole('heading', { name: 'Checking' });
+
+    await waitFor(() =>
+      expect(scrollTo).toHaveBeenCalledWith(0, 80),
+    );
+
+    await user.click(topbarBack());
+    await screen.findByRole('heading', { name: 'Accounts' });
+
+    await waitFor(() =>
+      expect(scrollTo).toHaveBeenCalledWith(0, 120),
+    );
+  });
 });
 
 describe('App navigation bar', () => {
