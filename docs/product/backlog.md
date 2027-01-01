@@ -24,6 +24,7 @@ replaces the spreadsheet that gets abandoned in week three.
 | 10 | Separate expense and income categories | Keep expense and income categories apart, with a suggested starter set for each and a recent-first picker with an All categories list, so a paycheck category does not clutter the expense picker and a shopping category does not clutter income. | Done — deployed 2026-12-13 |
 | 11 | Monthly category targets | Set an optional recurring monthly target for any expense or both-category and see the target, spent, and remaining or over on Home and in the category view for every month. | Done — deployed 2026-12-30 at https://jj-kouakou.github.io/budget/ |
 | 12 | Visible phone navigation and remembered place | Move between Home, Income, Transfers, and Accounts in one tap from a bottom bar, start an expense from any main screen, always see where you are, and return to the screen, month, and place you left. | Done — deployed 2026-12-30 at https://jj-kouakou.github.io/budget/ |
+| 13 | See every entry on an account | Open any account to see every expense, income, and transfer that affected it, newest first, and correct an entry from there. | In progress — scope written 2027-01-01 |
 
 ## Why this order
 
@@ -321,6 +322,18 @@ replaces the spreadsheet that gets abandoned in week three.
   completed green. The live site returns `200` and serves
   `assets/index-7Vh7U2kb.js` and `assets/index-M1MKkseR.css`, the same hashes
   as the local production build. The release step is done.
+- **The 2027-01-01 scope gate pulled slice 13 (entries by account).** The
+  backlog had no next slice defined; the feature-planning handoff named a
+  searchable all-transactions list and per-account reconciliation as Tier 1/2
+  gaps. Looking at one account's movements is the smallest piece of that: it
+  changes no vision line, no stored shape, and no backup format, and it reuses
+  the existing correction screens. It also answers the owner's direct need to
+  find what was just added and compare an account with a statement without
+  scanning Home by category and month plus the Income and Transfers lists.
+  Search and filters, entry notes or merchant descriptions, statement import,
+  and reconciliation markers stay out. Slice 6 deliberately deferred a
+  per-account movement list; this slice pulls it now. Scope:
+  `docs/product/slices/slice-13-scope.md`. Next gate: slice 13 architecture.
 
 ## Out of scope
 
