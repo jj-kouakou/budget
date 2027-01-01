@@ -558,6 +558,56 @@ describe('App account view', () => {
     ).toBeInTheDocument();
   });
 
+  it('opens an account from Accounts and returns with Back or the Accounts tab', async () => {
+    const user = userEvent.setup();
+    const checking = await ledger.addAccount({
+      name: 'Checking',
+      type: 'checking',
+    });
+    window.location.hash = '#/accounts';
+    render(<App ledger={ledger} />);
+    await screen.findByRole('heading', { name: 'Accounts' });
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: /^View entries for Checking,/,
+      }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Checking' }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe(`#/accounts/${checking.id}`);
+    expect(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole(
+        'button',
+        { name: 'Accounts' },
+      ),
+    ).toHaveAttribute('aria-current', 'page');
+
+    await user.click(topbarBack());
+    expect(
+      await screen.findByRole('heading', { name: 'Accounts' }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/accounts');
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: /^View entries for Checking,/,
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Checking' });
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole(
+        'button',
+        { name: 'Accounts' },
+      ),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Accounts' }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/accounts');
+  });
+
   it('redirects an account deep link to Accounts when no accounts exist', async () => {
     window.location.hash = '#/accounts/missing';
     render(<App ledger={ledger} />);

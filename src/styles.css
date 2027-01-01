@@ -160,6 +160,26 @@ select {
   font-weight: 600;
 }
 
+.account-open {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.account-open .account-name {
+  flex: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .category-manager-list {
   list-style: none;
   margin: 0 0 1rem;

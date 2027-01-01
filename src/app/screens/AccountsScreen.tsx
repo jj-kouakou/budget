@@ -421,17 +421,27 @@ export function AccountsScreen({ ledger }: { ledger: Ledger }) {
               </form>
             ) : (
               <>
-                <span className="account-name">{row.name}</span>
-                <span className="account-type">
-                  {ACCOUNT_TYPE_LABELS[row.type]}
-                </span>
-                <span className="account-balance">
-                  {accountBalanceText(
-                    row.type,
-                    row.balanceMinor,
-                    settings,
-                  )}
-                </span>
+                <button
+                  type="button"
+                  className="account-open"
+                  disabled={rowBusy}
+                  aria-label={`View entries for ${row.name}, ${ACCOUNT_TYPE_LABELS[row.type]}, ${accountBalanceText(row.type, row.balanceMinor, settings)}`}
+                  onClick={() =>
+                    navigate({ name: 'account', accountId: row.id })
+                  }
+                >
+                  <span className="account-name">{row.name}</span>
+                  <span className="account-type">
+                    {ACCOUNT_TYPE_LABELS[row.type]}
+                  </span>
+                  <span className="account-balance">
+                    {accountBalanceText(
+                      row.type,
+                      row.balanceMinor,
+                      settings,
+                    )}
+                  </span>
+                </button>
                 <button
                   type="button"
                   disabled={rowBusy}
