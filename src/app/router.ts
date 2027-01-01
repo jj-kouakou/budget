@@ -14,12 +14,26 @@ export type Route =
   | { name: 'add-income' }
   | { name: 'add-transfer' }
   | { name: 'accounts' }
+  | { name: 'account'; accountId: string }
   | { name: 'backup' }
   | { name: 'categories' }
   | { name: 'category'; month: MonthKey; categoryId: string }
   | { name: 'entry'; entryId: string }
   | { name: 'income' }
   | { name: 'transfers' };
+
+function parseAccountId(path: string): string | null {
+  const raw = path.slice('/accounts/'.length);
+  if (raw === '' || raw.includes('/')) {
+    return null;
+  }
+  try {
+    const accountId = decodeURIComponent(raw);
+    return accountId === '' ? null : accountId;
+  } catch {
+    return null;
+  }
+}
 
 function parseEntryId(path: string): string | null {
   const raw = path.slice('/entry/'.length);
@@ -52,6 +66,13 @@ export function parseHash(hash: string, today?: LocalDate): Route {
   }
   if (path === '/accounts') {
     return { name: 'accounts' };
+  }
+  if (path.startsWith('/accounts/')) {
+    const accountId = parseAccountId(path);
+    if (accountId === null) {
+      return { name: 'accounts' };
+    }
+    return { name: 'account', accountId };
   }
   if (path === '/backup') {
     return { name: 'backup' };
@@ -104,6 +125,8 @@ export function routeToHash(route: Route): string {
       return '#/add/transfer';
     case 'accounts':
       return '#/accounts';
+    case 'account':
+      return `#/accounts/${encodeURIComponent(route.accountId)}`;
     case 'backup':
       return '#/backup';
     case 'categories':

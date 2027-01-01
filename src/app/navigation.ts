@@ -105,6 +105,20 @@ export function returnFromForm(target: Route): void {
   navigate(target, { replace: true });
 }
 
+export function returnFromEntryForm(fallbackTarget: Route): void {
+  const state = readHistoryState();
+  const from = state.appNav?.from;
+  if (
+    (state.appNav?.depth ?? 0) > 0 &&
+    from !== undefined &&
+    parseHash(from).name === 'account'
+  ) {
+    window.history.back();
+    return;
+  }
+  returnFromForm(fallbackTarget);
+}
+
 export function rememberHomeMonth(month: MonthKey): void {
   lastHomeMonth = month;
 }
@@ -145,6 +159,12 @@ function routeMeta(route: Route): RouteMeta {
       return { section: 'transfers', form: false, back: null };
     case 'accounts':
       return { section: 'accounts', form: false, back: null };
+    case 'account':
+      return {
+        section: 'accounts',
+        form: false,
+        back: { name: 'accounts' },
+      };
     case 'categories':
     case 'backup':
       return {

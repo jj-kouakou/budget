@@ -32,6 +32,15 @@ describe('parseHash', () => {
     ['#/add/', { name: 'home', month: '2026-11' }],
     ['#/accounts', { name: 'accounts' }],
     ['#/accounts?x=1', { name: 'accounts' }],
+    ['#/accounts/acct-a', { name: 'account', accountId: 'acct-a' }],
+    [
+      '#/accounts/acct-a?x=1',
+      { name: 'account', accountId: 'acct-a' },
+    ],
+    ['#/accounts/abc%2Fdef', { name: 'account', accountId: 'abc/def' }],
+    ['#/accounts/', { name: 'accounts' }],
+    ['#/accounts/a/b', { name: 'accounts' }],
+    ['#/accounts/%E0%A4%A', { name: 'accounts' }],
     ['#/backup', { name: 'backup' }],
     ['#/backup?x=1', { name: 'backup' }],
     ['#/categories', { name: 'categories' }],
@@ -88,6 +97,9 @@ describe('routeToHash', () => {
     expect(routeToHash({ name: 'add-income' })).toBe('#/add/income');
     expect(routeToHash({ name: 'add-transfer' })).toBe('#/add/transfer');
     expect(routeToHash({ name: 'accounts' })).toBe('#/accounts');
+    expect(routeToHash({ name: 'account', accountId: 'acct-a' })).toBe(
+      '#/accounts/acct-a',
+    );
     expect(routeToHash({ name: 'backup' })).toBe('#/backup');
     expect(routeToHash({ name: 'categories' })).toBe('#/categories');
     expect(
@@ -118,6 +130,15 @@ describe('routeToHash', () => {
     const route = {
       name: 'entry' as const,
       entryId: 'entry &? #/space',
+    };
+
+    expect(parseHash(routeToHash(route), '2026-11-02')).toEqual(route);
+  });
+
+  it('round-trips an account id containing reserved characters', () => {
+    const route = {
+      name: 'account' as const,
+      accountId: 'acct &? #/space',
     };
 
     expect(parseHash(routeToHash(route), '2026-11-02')).toEqual(route);
