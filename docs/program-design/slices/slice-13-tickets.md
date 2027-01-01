@@ -1,7 +1,8 @@
 # Slice 13 Tickets — See every entry on an account
 
 - **Gate:** Ticket Breakdown (workflow step 6).
-- **Status:** tickets defined 2027-01-01; not yet built.
+- **Status:** tickets defined 2027-01-01; built, reviewed, and closed out
+  2027-01-01; release pending.
 - **Spec:** `docs/program-design/slices/slice-13-spec.md`.
 - **Scope:** `docs/product/slices/slice-13-scope.md`.
 - **Architecture:** `docs/architecture/slices/slice-13-architecture.md`.
@@ -110,13 +111,13 @@ effect/read-model rows.
 
 **Acceptance**
 
-- [ ] `accountEffects` is the single effect helper used by both
+- [x] `accountEffects` is the single effect helper used by both
       `listAccountBalances` and `accountEntries`.
-- [ ] `accountEntries` matches §5.3/§5.5 types, null handling, direction,
+- [x] `accountEntries` matches §5.3/§5.5 types, null handling, direction,
       ordering, name resolution, and balance equality.
-- [ ] Existing balance behavior/output is unchanged.
-- [ ] No route, UI, style, schema, backup, or settings change.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] Existing balance behavior/output is unchanged.
+- [x] No route, UI, style, schema, backup, or settings change.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -172,14 +173,14 @@ route/navigation rows.
 
 **Acceptance**
 
-- [ ] `#/accounts/<encoded id>` parses/formats; malformed account paths parse
+- [x] `#/accounts/<encoded id>` parses/formats; malformed account paths parse
       to `accounts`; existing hashes unchanged.
-- [ ] Account metadata is Accounts tab current, not a form route, Back
+- [x] Account metadata is Accounts tab current, not a form route, Back
       `{ name: 'accounts' }`.
-- [ ] `returnFromEntryForm` backs only for an account origin at depth > 0 and
+- [x] `returnFromEntryForm` backs only for an account origin at depth > 0 and
       otherwise preserves `returnFromForm` behavior.
-- [ ] No UI, ledger, schema, backup, or style change.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] No UI, ledger, schema, backup, or style change.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -256,15 +257,15 @@ and entry-list CSS, §8.6, §8.8 account route coverage, §11 helper/screen rows
 
 **Acceptance**
 
-- [ ] `#/accounts/<id>` renders the account view with exact §6.4 copy and §6.2
+- [x] `#/accounts/<id>` renders the account view with exact §6.4 copy and §6.2
       row copy/accessible names.
-- [ ] Loading, not-found, empty, list, and live-update states work; row click
+- [x] Loading, not-found, empty, list, and live-update states work; row click
       navigates to `entry`.
-- [ ] Accounts balance wording is unchanged via the shared helper.
-- [ ] Account route metadata/gate/Back behavior is proven at App level.
-- [ ] No Accounts open button, EntryEditor return change, ledger, schema,
+- [x] Accounts balance wording is unchanged via the shared helper.
+- [x] Account route metadata/gate/Back behavior is proven at App level.
+- [x] No Accounts open button, EntryEditor return change, ledger, schema,
       backup, or extra style change.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -316,14 +317,14 @@ remain sibling actions. The Accounts→account→Back flow works end to end.
 
 **Acceptance**
 
-- [ ] Accounts rows have the open button with exact §6.3 accessible name; no
+- [x] Accounts rows have the open button with exact §6.3 accessible name; no
       nested buttons; Rename/starting-point controls still work.
-- [ ] Opening an account and returning to Accounts works at App level; Accounts
+- [x] Opening an account and returning to Accounts works at App level; Accounts
       tab current on the account view.
-- [ ] Inline editors hide the open button and restore it on close.
-- [ ] No other Accounts content/copy, ledger, schema, backup, or style change
+- [x] Inline editors hide the open button and restore it on close.
+- [x] No other Accounts content/copy, ledger, schema, backup, or style change
       beyond `.account-open`.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -378,14 +379,14 @@ existing returns. Cancel/top Back already return through history.
 
 **Acceptance**
 
-- [ ] Save and remove from an account-origin edit return to that account list;
+- [x] Save and remove from an account-origin edit return to that account list;
       moving the entry to another account removes it there; removing the last
       entry shows the empty message.
-- [ ] Cancel and top Back still return to the account list through history.
-- [ ] Non-account origins and depth-0 deep links behave exactly as before.
-- [ ] Add forms, `entryEditor.tsx`, navigation, ledger, and styles are
+- [x] Cancel and top Back still return to the account list through history.
+- [x] Non-account origins and depth-0 deep links behave exactly as before.
+- [x] Add forms, `entryEditor.tsx`, navigation, ledger, and styles are
       untouched.
-- [ ] `npm test` and `npm run typecheck` pass.
+- [x] `npm test` and `npm run typecheck` pass.
 
 ---
 
@@ -455,18 +456,18 @@ only if a divergence is found.
 
 **Acceptance**
 
-- [ ] Tickets 1–5 pass their tests.
-- [ ] `npm test`, `npm run typecheck`, and `npm run build` pass.
-- [ ] Account view, direction copy, correction return, Accounts entry point,
+- [x] Tickets 1–5 pass their tests.
+- [x] `npm test`, `npm run typecheck`, and `npm run build` pass.
+- [x] Account view, direction copy, correction return, Accounts entry point,
       deep links, unknown/malformed/gate, scroll place, and backup/restore are
       covered by tests and manual verification.
-- [ ] 320px has no horizontal scroll; 44×44px targets; screen-reader names;
+- [x] 320px has no horizontal scroll; 44×44px targets; screen-reader names;
       dark mode, reduced motion, focus, safe-area, and offline work.
-- [ ] `docs/agents/slice-13-build-handoff.md` records manual evidence and
+- [x] `docs/agents/slice-13-build-handoff.md` records manual evidence and
       limits.
-- [ ] `SCHEMA_VERSION` is `1`; `BACKUP_SCHEMA_VERSION` is `3`; no ledger,
+- [x] `SCHEMA_VERSION` is `1`; `BACKUP_SCHEMA_VERSION` is `3`; no ledger,
       settings, or backup data change.
-- [ ] No deploy until ticket 6 passes.
+- [x] No deploy until ticket 6 passes.
 
 ---
 
@@ -527,12 +528,12 @@ assertion is re-pinned to incidental behavior.
 
 ## Slice close-out checklist
 
-- [ ] All six tickets pass their tests.
-- [ ] `npm test`, `npm run typecheck`, and `npm run build` are green.
-- [ ] Architecture, spec, and tickets reflect what was built.
-- [ ] `SCHEMA_VERSION` is `1`; `BACKUP_SCHEMA_VERSION` is `3`.
-- [ ] `docs/product/backlog.md` marks slice 13 done and records the next step
+- [x] All six tickets pass their tests.
+- [x] `npm test`, `npm run typecheck`, and `npm run build` are green.
+- [x] Architecture, spec, and tickets reflect what was built.
+- [x] `SCHEMA_VERSION` is `1`; `BACKUP_SCHEMA_VERSION` is `3`.
+- [x] `docs/product/backlog.md` marks slice 13 done and records the next step
       at close-out.
-- [ ] `docs/agents/slice-13-build-handoff.md` records build/manual evidence and
+- [x] `docs/agents/slice-13-build-handoff.md` records build/manual evidence and
       limits.
-- [ ] No deploy until ticket 6 passes.
+- [x] No deploy until ticket 6 passes.
